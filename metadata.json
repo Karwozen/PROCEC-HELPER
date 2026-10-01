@@ -1,0 +1,8 @@
+{
+  "name": "Central de Ajuda — Sistemas COPI",
+  "description": "Portal público de autoatendimento para dúvidas e erros dos sistemas digitais da Prefeitura de Curitiba (PROCEC, Agenda Online, e-Cidadão, Nota Curitibana).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

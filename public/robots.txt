@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://copi.curitiba.pr.gov.br/sitemap.xml
