@@ -29,7 +29,7 @@ A API deverá responder em `http://localhost:5080/api/saude`.
 Copie `.env.example` para `.env.local`. O conteúdo esperado no desenvolvimento é:
 
 ```env
-VITE_API_BASE_URL="http://localhost:5080"
+VITE_API_BASE_URL=""
 ```
 
 ### 3. Instalar e executar
@@ -40,6 +40,10 @@ npm.cmd run dev
 ```
 
 Abra `http://localhost:3000`.
+
+Durante o desenvolvimento, o Vite encaminha automaticamente as chamadas de
+`/api` para `http://localhost:5080`. Manter a variável vazia evita problemas de
+autenticação Windows causados por chamadas entre portas diferentes.
 
 ## Área administrativa
 

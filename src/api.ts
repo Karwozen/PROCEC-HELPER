@@ -4,9 +4,7 @@ const configuredBaseUrl = ((import.meta as ImportMeta & {
 
 export const API_BASE_URL = configuredBaseUrl
   ? configuredBaseUrl.replace(/\/$/, '')
-  : window.location.hostname === 'localhost'
-    ? 'http://localhost:5080'
-    : '';
+  : '';
 
 export class ApiError extends Error {
   constructor(
