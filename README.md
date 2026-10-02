@@ -45,6 +45,31 @@ Durante o desenvolvimento, o Vite encaminha automaticamente as chamadas de
 `/api` para `http://localhost:5080`. Manter a variável vazia evita problemas de
 autenticação Windows causados por chamadas entre portas diferentes.
 
+> O proxy do Vite é suficiente para as rotas públicas, mas alguns ambientes
+> Windows usam NTLM, cujo handshake não deve atravessar o proxy de
+> desenvolvimento. Para validar a área administrativa, use a hospedagem
+> integrada descrita abaixo.
+
+## Testar administração com autenticação Windows
+
+Pare a API e o Vite com `Ctrl+C`. Na pasta do frontend, execute:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\\scripts\\integrar-api-local.ps1 `
+  -ApiProjectPath "C:\\Users\\henricosta\\Documents\\CentralAjudaCOPI_Etapa3\\central-ajuda-api"
+```
+
+O script:
+
+- cria uma cópia de segurança do `Program.cs`;
+- configura a API para hospedar a SPA;
+- compila o frontend;
+- copia `dist` para `wwwroot`;
+- compila novamente a API.
+
+Depois execute a API e abra `http://localhost:5080/admin`. Nessa modalidade,
+frontend, API e autenticação Windows usam a mesma aplicação e a mesma origem.
+
 ## Área administrativa
 
 Acesse `http://localhost:3000/admin` ou use o link **Administração** no rodapé.
