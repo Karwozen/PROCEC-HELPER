@@ -1,5 +1,4 @@
 import { Artigo, Sistema, Fonte } from '../types';
-import { BASE_COPI_DATA } from '../data/baseCopi';
 
 /**
  * Normalizes text removing accents, diacritics, and converting to lowercase.
@@ -181,33 +180,36 @@ export function getArtigosRelacionados(currentArtigo: Artigo, allArtigos: Artigo
  * Strict privacy: filters out internal audit sources like "historico_copi" and only returns official sources with public URLs.
  */
 export function getFontesForArtigo(artigo: Artigo): { key: string; fonte: Fonte }[] {
-  return artigo.fontes
-    .filter((key) => key !== 'historico_copi')
-    .map((key) => {
-      const fonte = BASE_COPI_DATA.fontes[key];
-      return fonte && fonte.tipo === 'oficial' ? { key, fonte } : null;
-    })
-    .filter((item): item is { key: string; fonte: Fonte } => item !== null);
+  if (artigo.links_oficiais?.length) {
+    return artigo.links_oficiais.map((link) => ({
+      key: `api-${link.id}`,
+      fonte: {
+        tipo: 'oficial',
+        titulo: link.titulo,
+        url: link.url,
+        consultado_em: artigo.atualizado_em ?? new Date().toISOString(),
+      },
+    }));
+  }
+  return [];
 }
 
 /**
  * Retrieves official video tutorial if available for the given article.
  */
 export function getVideoTutorialForArtigo(artigo: Artigo): { key: string; fonte: Fonte } | null {
-  for (const key of artigo.fontes) {
-    if (key === 'historico_copi') continue;
-    const fonte = BASE_COPI_DATA.fontes[key];
-    if (fonte && fonte.tipo === 'oficial' && fonte.url) {
-      if (
-        key.includes('video') || 
-        fonte.url.includes('/videos/') || 
-        fonte.url.includes('/Videos') ||
-        fonte.titulo.toLowerCase().includes('vídeo') ||
-        fonte.titulo.toLowerCase().includes('video')
-      ) {
-        return { key, fonte };
-      }
-    }
+  const video = artigo.midias?.find((midia) => midia.tipo === 'VIDEO' && midia.url);
+  if (video?.url) {
+    return {
+      key: `midia-${video.id}`,
+      fonte: {
+        tipo: 'oficial',
+        titulo: video.legenda || 'Vídeo tutorial',
+        url: video.url,
+        descricao: video.textoAlternativo ?? undefined,
+        consultado_em: artigo.atualizado_em ?? new Date().toISOString(),
+      },
+    };
   }
   return null;
 }

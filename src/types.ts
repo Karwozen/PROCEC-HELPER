@@ -1,5 +1,21 @@
 export type Sistema = 'PROCEC' | 'Agenda Online' | 'e-Cidadão' | 'Nota Curitibana' | 'Geral';
 
+export interface ArtigoLink {
+  id: number;
+  titulo: string;
+  url: string;
+  ordem: number;
+}
+
+export interface ArtigoMidia {
+  id: number;
+  tipo: string;
+  url: string | null;
+  textoAlternativo: string | null;
+  legenda: string | null;
+  ordem: number;
+}
+
 export interface Fonte {
   tipo: 'oficial' | 'base_historica';
   titulo: string;
@@ -27,6 +43,10 @@ export interface Artigo {
   validado_em: string;
   fontes: string[];
   observacao_editorial: string;
+  antes_de_comecar?: string;
+  atualizado_em?: string;
+  links_oficiais?: ArtigoLink[];
+  midias?: ArtigoMidia[];
 }
 
 export interface LinkOficial {

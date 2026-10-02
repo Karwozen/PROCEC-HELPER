@@ -1,13 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ExternalLink, ShieldCheck, Lock } from 'lucide-react';
-import { BASE_COPI_DATA } from '../data/baseCopi';
-import { AdminModal } from './AdminModal';
+import { SITE_LINKS } from '../siteConfig';
 
-export function Footer() {
-  const [isAdminOpen, setIsAdminOpen] = useState(false);
-
+export function Footer({ onNavigateAdmin }: { onNavigateAdmin: () => void }) {
   return (
-    <>
       <footer className="bg-[#0b2038] text-slate-300 border-t border-blue-900/50 mt-16 text-xs sm:text-sm">
         <div className="max-w-6xl mx-auto px-4 py-10">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -35,7 +31,7 @@ export function Footer() {
                 Sistemas Oficiais
               </h4>
               <ul className="space-y-2 text-xs">
-                {BASE_COPI_DATA.configuracao_site.links_oficiais.slice(0, 4).map((link) => (
+                {SITE_LINKS.slice(0, 4).map((link) => (
                   <li key={link.rotulo}>
                     <a
                       href={link.url}
@@ -57,7 +53,7 @@ export function Footer() {
                 Atendimento ao Cidadão
               </h4>
               <ul className="space-y-2 text-xs">
-                {BASE_COPI_DATA.configuracao_site.links_oficiais.slice(4).map((link) => (
+                {SITE_LINKS.slice(4).map((link) => (
                   <li key={link.rotulo}>
                     <a
                       href={link.url}
@@ -83,7 +79,7 @@ export function Footer() {
             {/* Discrete Administration Button */}
             <button
               type="button"
-              onClick={() => setIsAdminOpen(true)}
+              onClick={onNavigateAdmin}
               className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-200 transition-colors text-[11px] font-medium px-2 py-1 rounded hover:bg-white/5 focus:outline-none focus:ring-1 focus:ring-amber-300"
               title="Acesso administrativo interno"
             >
@@ -93,9 +89,5 @@ export function Footer() {
           </div>
         </div>
       </footer>
-
-      {/* Admin Modal */}
-      <AdminModal isOpen={isAdminOpen} onClose={() => setIsAdminOpen(false)} />
-    </>
   );
 }
