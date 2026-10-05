@@ -1,6 +1,6 @@
 import React from 'react';
 import { ExternalLink, Globe, Shield, PhoneCall, Video, FileText, Calendar, UserCheck, Receipt, ArrowLeft } from 'lucide-react';
-import { BASE_COPI_DATA } from '../data/baseCopi';
+import { SITE_LINKS } from '../siteConfig';
 
 interface OfficialChannelsProps {
   onBack?: () => void;
@@ -74,7 +74,7 @@ export function OfficialChannels({ onBack }: OfficialChannelsProps) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {BASE_COPI_DATA.configuracao_site.links_oficiais.map((link) => (
+        {SITE_LINKS.map((link) => (
           <div
             key={link.rotulo}
             className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-[#1769AA] hover:shadow-md transition-all flex flex-col justify-between"

@@ -8,11 +8,11 @@ import {
   ChevronRight 
 } from 'lucide-react';
 import { Sistema } from '../types';
-import { BASE_COPI_DATA } from '../data/baseCopi';
 
 interface SystemCardsSectionProps {
   selectedSistema: Sistema | 'Todos';
   onSelectSistema: (sistema: Sistema) => void;
+  counts?: Partial<Record<Sistema, number>>;
 }
 
 const SYSTEMS_INFO: Array<{
@@ -47,7 +47,7 @@ const SYSTEMS_INFO: Array<{
   }
 ];
 
-export function SystemCardsSection({ selectedSistema, onSelectSistema }: SystemCardsSectionProps) {
+export function SystemCardsSection({ selectedSistema, onSelectSistema, counts = {} }: SystemCardsSectionProps) {
   const getIcon = (sistema: Sistema) => {
     switch (sistema) {
       case 'PROCEC':
@@ -66,7 +66,7 @@ export function SystemCardsSection({ selectedSistema, onSelectSistema }: SystemC
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
       {SYSTEMS_INFO.map((sys) => {
-        const articleCount = BASE_COPI_DATA.artigos.filter(a => a.sistema === sys.id).length;
+        const articleCount = counts[sys.id] ?? 0;
         const isSelected = selectedSistema === sys.id;
 
         return (

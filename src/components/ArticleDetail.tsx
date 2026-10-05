@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Artigo, Sistema } from '../types';
 import { getFontesForArtigo, getArtigosRelacionados, getVideoTutorialForArtigo } from '../utils/search';
+import { api } from '../api';
 
 interface ArticleDetailProps {
   artigo: Artigo;
@@ -74,7 +75,15 @@ export function ArticleDetail({
   const videoTutorial = getVideoTutorialForArtigo(artigo);
   const relacionados = getArtigosRelacionados(artigo, allArtigos, 3);
   const totalPassos = artigo.passos.length;
-  const progressPercent = Math.round(((currentStep + 1) / totalPassos) * 100);
+  const progressPercent = totalPassos ? Math.round(((currentStep + 1) / totalPassos) * 100) : 0;
+  const imagens = artigo.midias?.filter((midia) => midia.tipo === 'IMAGEM' && midia.url) ?? [];
+
+  const enviarFeedback = (resolvido: boolean) => {
+    setFeedback(resolvido ? 'sim' : 'nao');
+    const largura = window.innerWidth;
+    const dispositivo = largura < 768 ? 'MOBILE' : largura < 1024 ? 'TABLET' : 'DESKTOP';
+    void api.registrarFeedback(artigo.slug, resolvido, dispositivo).catch(() => undefined);
+  };
 
   const handleCopyLink = async () => {
     try {
@@ -266,8 +275,7 @@ export function ArticleDetail({
               <span>Antes de começar:</span>
             </div>
             <p className="text-xs text-amber-900 leading-relaxed">
-              Verifique se o seu caso corresponde a:{' '}
-              <strong className="font-semibold text-amber-950">{artigo.sintomas.join(', ')}</strong>. Certifique-se de estar com navegador atualizado e documentos em formato PDF ou imagem nítida caso vá anexar arquivos.
+              {artigo.antes_de_comecar || <><span>Verifique se o seu caso corresponde a: </span><strong className="font-semibold text-amber-950">{artigo.sintomas.join(', ')}</strong>.</>}
             </p>
           </div>
         )}
@@ -302,8 +310,19 @@ export function ArticleDetail({
         </section>
       )}
 
+      {imagens.length > 0 && (
+        <section aria-label="Imagens explicativas" className="grid gap-4 sm:grid-cols-2">
+          {imagens.sort((a, b) => a.ordem - b.ordem).map((midia) => (
+            <figure key={midia.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+              <img src={midia.url || ''} alt={midia.textoAlternativo || midia.legenda || 'Imagem explicativa'} className="h-auto w-full object-contain" loading="lazy" />
+              {midia.legenda && <figcaption className="px-3 py-2 text-xs text-slate-600">{midia.legenda}</figcaption>}
+            </figure>
+          ))}
+        </section>
+      )}
+
       {/* 5. Stepper Guiado ou Modo Completo */}
-      <section aria-labelledby="solucao-heading" className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-6">
+      {totalPassos > 0 ? <section aria-labelledby="solucao-heading" className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-6">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#1769AA] block">
@@ -426,7 +445,11 @@ export function ArticleDetail({
             ))}
           </ol>
         )}
-      </section>
+      </section> : (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          Este artigo ainda não possui passos cadastrados. Utilize os links oficiais abaixo ou procure o atendimento da Prefeitura.
+        </section>
+      )}
 
       {/* 6. Seções Recolhíveis (Accordions para informações complementares) */}
       <section aria-label="Informações complementares" className="space-y-3">
@@ -537,7 +560,7 @@ export function ArticleDetail({
           <div className="flex items-center justify-center gap-3 pt-1">
             <button
               type="button"
-              onClick={() => setFeedback('sim')}
+              onClick={() => enviarFeedback(true)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               <ThumbsUp className="w-4 h-4 text-emerald-600" />
@@ -546,7 +569,7 @@ export function ArticleDetail({
 
             <button
               type="button"
-              onClick={() => setFeedback('nao')}
+              onClick={() => enviarFeedback(false)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
               <ThumbsDown className="w-4 h-4 text-rose-600" />
@@ -668,7 +691,7 @@ export function ArticleDetail({
       )}
 
       {/* 9. Mobile Bottom Fixed Controls during Stepper (Item 2 de Responsividade) */}
-      {!showAllSteps && (
+      {!showAllSteps && totalPassos > 0 && (
         <div className="md:hidden fixed bottom-0 left-0 right-0 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 shadow-xl flex items-center justify-between gap-3 no-print">
           <button
             type="button"

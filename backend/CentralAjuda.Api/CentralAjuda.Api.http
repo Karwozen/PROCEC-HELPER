@@ -1,0 +1,34 @@
+@baseUrl = http://localhost:5080
+
+GET {{baseUrl}}/api/saude
+Accept: application/json
+
+###
+
+GET {{baseUrl}}/api/publico/sistemas
+Accept: application/json
+
+###
+
+GET {{baseUrl}}/api/publico/categorias
+Accept: application/json
+
+###
+
+GET {{baseUrl}}/api/publico/artigos?pagina=1&tamanhoPagina=20&somenteDestaques=false
+Accept: application/json
+
+### Requer autenticacao Windows
+
+GET {{baseUrl}}/api/admin/sessao
+Accept: application/json
+
+### Requer autenticacao Windows
+
+GET {{baseUrl}}/api/admin/artigos?pagina=1&tamanhoPagina=30
+Accept: application/json
+
+### Requer autenticacao Windows
+
+GET {{baseUrl}}/api/admin/artigos/29
+Accept: application/json
