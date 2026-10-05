@@ -16,7 +16,7 @@ obtidos pela API ASP.NET Core conectada ao banco SQL Server `Suporte`.
 
 ### 1. Iniciar a API
 
-Na pasta `central-ajuda-api`:
+Na pasta `backend\CentralAjuda.Api`:
 
 ```powershell
 dotnet run --launch-profile http
@@ -56,7 +56,7 @@ Pare a API e o Vite com `Ctrl+C`. Na pasta do frontend, execute:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\\scripts\\integrar-api-local.ps1 `
-  -ApiProjectPath "C:\\Users\\henricosta\\Documents\\CentralAjudaCOPI_Etapa3\\central-ajuda-api"
+  -ApiProjectPath ".\\backend\\CentralAjuda.Api"
 ```
 
 O script:

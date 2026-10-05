@@ -18,11 +18,12 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'include',
     headers: {
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...init.headers,
     },
   });
@@ -238,6 +239,23 @@ export interface LinkInput {
   url: string;
 }
 
+export interface OperacaoMidia {
+  midiaId: number;
+  artigoId: number;
+  tipo: string;
+  url: string | null;
+  ativa: boolean;
+  versaoLinha: string;
+}
+
+export function urlConteudoMidiaPublica(midiaId: number) {
+  return `${API_BASE_URL}/api/publico/midias/${midiaId}/conteudo`;
+}
+
+export function urlConteudoMidiaAdmin(midiaId: number) {
+  return `${API_BASE_URL}/api/admin/midias/${midiaId}/conteudo`;
+}
+
 export const api = {
   saude: () => request<{ status: string; banco: string; instanteUtc: string }>('/api/saude'),
   listarSistemas: () => request<SistemaApi[]>('/api/publico/sistemas'),
@@ -280,7 +298,18 @@ export const api = {
       method: 'PATCH', body: JSON.stringify({ status, versaoLinha }),
     }),
   criarMidia: (artigoId: number, input: { tipo: string; url: string; textoAlternativo: string | null; legenda: string | null; duracaoSegundos: number | null; ordem: number; versaoLinha: null }) =>
-    request(`/api/admin/artigos/${artigoId}/midias`, { method: 'POST', body: JSON.stringify(input) }),
+    request<OperacaoMidia>(`/api/admin/artigos/${artigoId}/midias`, { method: 'POST', body: JSON.stringify(input) }),
+  criarImagem: (artigoId: number, arquivo: File, textoAlternativo: string, legenda: string, ordem: number) => {
+    const formData = new FormData();
+    formData.append('arquivo', arquivo);
+    formData.append('textoAlternativo', textoAlternativo);
+    formData.append('legenda', legenda);
+    formData.append('ordem', String(ordem));
+    return request<OperacaoMidia>(`/api/admin/artigos/${artigoId}/imagens`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
   atualizarMidia: (artigoId: number, midiaId: number, input: { tipo: string; url: string; textoAlternativo: string | null; legenda: string | null; duracaoSegundos: number | null; ordem: number; versaoLinha: string }) =>
     request(`/api/admin/artigos/${artigoId}/midias/${midiaId}`, { method: 'PUT', body: JSON.stringify(input) }),
   desativarMidia: (midiaId: number, versaoLinha: string) =>

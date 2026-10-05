@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, FilePlus2, ImagePlus,
-  Loader2, LogOut, Plus, RefreshCw, Save, Search, Trash2,
+  Loader2, LogOut, Plus, RefreshCw, Save, Search, Trash2, Upload,
 } from 'lucide-react';
 import {
   AdminArtigoDetalhe, AdminArtigoResumo, AdminSessao, ApiError, CategoriaApi,
   LinkInput, PassoInput, SalvarArtigoInput, SecaoInput, SistemaApi, api,
+  urlConteudoMidiaAdmin,
 } from '../api';
 
 interface EditorState {
@@ -95,7 +96,10 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
-  const [mediaForm, setMediaForm] = useState({ tipo: 'IMAGEM', url: '', textoAlternativo: '', legenda: '', duracaoSegundos: '', ordem: 1 });
+  const [mediaForm, setMediaForm] = useState({ tipo: 'VIDEO', url: '', textoAlternativo: '', legenda: '', duracaoSegundos: '', ordem: 1 });
+  const [imageForm, setImageForm] = useState<{ arquivo: File | null; textoAlternativo: string; legenda: string; ordem: number }>({
+    arquivo: null, textoAlternativo: '', legenda: '', ordem: 1,
+  });
 
   const loadList = useCallback(async (query = search, status = statusFilter) => {
     const result = await api.listarArtigosAdmin({ busca: query || undefined, status: status || undefined, pagina: 1, tamanhoPagina: 100 });
@@ -202,9 +206,33 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
         legenda: mediaForm.legenda || null, duracaoSegundos: mediaForm.duracaoSegundos ? Number(mediaForm.duracaoSegundos) : null,
         ordem: mediaForm.ordem, versaoLinha: null,
       });
-      setMediaForm({ tipo: 'IMAGEM', url: '', textoAlternativo: '', legenda: '', duracaoSegundos: '', ordem: (detail?.midias.length ?? 0) + 2 });
+      setMediaForm({ tipo: 'VIDEO', url: '', textoAlternativo: '', legenda: '', duracaoSegundos: '', ordem: (detail?.midias.length ?? 0) + 2 });
       await selectArticle(editor.artigoId);
       setNotice({ type: 'ok', text: 'Mídia vinculada ao artigo.' });
+    } catch (error) {
+      setNotice({ type: 'error', text: messageFrom(error) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadImage = async () => {
+    if (!editor?.artigoId) { setNotice({ type: 'error', text: 'Salve o artigo antes de enviar uma imagem.' }); return; }
+    if (!imageForm.arquivo) { setNotice({ type: 'error', text: 'Selecione uma imagem JPG, PNG ou WebP.' }); return; }
+    if (imageForm.arquivo.size > 5 * 1024 * 1024) { setNotice({ type: 'error', text: 'A imagem deve possuir no máximo 5 MB.' }); return; }
+    if (!imageForm.textoAlternativo.trim()) { setNotice({ type: 'error', text: 'Descreva a imagem no campo de texto alternativo.' }); return; }
+    setSaving(true); setNotice(null);
+    try {
+      await api.criarImagem(
+        editor.artigoId,
+        imageForm.arquivo,
+        imageForm.textoAlternativo.trim(),
+        imageForm.legenda.trim(),
+        imageForm.ordem,
+      );
+      setImageForm({ arquivo: null, textoAlternativo: '', legenda: '', ordem: (detail?.midias.length ?? 0) + 2 });
+      await selectArticle(editor.artigoId);
+      setNotice({ type: 'ok', text: 'Imagem enviada e armazenada no SQL Server com sucesso.' });
     } catch (error) {
       setNotice({ type: 'error', text: messageFrom(error) });
     } finally {
@@ -312,8 +340,9 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
 
                 {tab === 'midias' && <div className="space-y-6">
                   {!editor.artigoId && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Salve o artigo antes de adicionar imagens ou vídeos.</div>}
-                  <div className="rounded-xl border bg-slate-50 p-4"><h3 className="flex items-center gap-2 font-extrabold"><ImagePlus className="h-4 w-4 text-[#1769AA]" />Adicionar mídia por endereço HTTPS</h3><p className="mt-1 text-xs text-slate-500">A URL e seus metadados serão armazenados no SQL Server. Use links institucionais ou de um armazenamento aprovado pelo ICI.</p><div className="mt-4 grid gap-3 md:grid-cols-2"><label><span className={labelClass}>Tipo</span><select value={mediaForm.tipo} onChange={(event) => setMediaForm({ ...mediaForm, tipo: event.target.value })} className={fieldClass}><option value="IMAGEM">Imagem</option><option value="VIDEO">Vídeo</option><option value="ARQUIVO">Arquivo</option></select></label><label><span className={labelClass}>Ordem</span><input type="number" min={1} value={mediaForm.ordem} onChange={(event) => setMediaForm({ ...mediaForm, ordem: Number(event.target.value) })} className={fieldClass} /></label><label className="md:col-span-2"><span className={labelClass}>URL HTTPS</span><input value={mediaForm.url} onChange={(event) => setMediaForm({ ...mediaForm, url: event.target.value })} placeholder="https://…" className={fieldClass} /></label><label><span className={labelClass}>Texto alternativo (acessibilidade)</span><input value={mediaForm.textoAlternativo} onChange={(event) => setMediaForm({ ...mediaForm, textoAlternativo: event.target.value })} className={fieldClass} /></label><label><span className={labelClass}>Legenda</span><input value={mediaForm.legenda} onChange={(event) => setMediaForm({ ...mediaForm, legenda: event.target.value })} className={fieldClass} /></label></div><button type="button" disabled={!editor.artigoId || saving} onClick={() => void addMedia()} className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1769AA] px-4 py-2 text-xs font-bold text-white disabled:opacity-40"><Plus className="h-4 w-4" />Adicionar mídia</button></div>
-                  <div className="grid gap-3 sm:grid-cols-2">{detail?.midias.filter((item) => item.ativa).map((media) => <article key={media.midiaId} className="rounded-xl border p-4"><div className="flex items-start justify-between gap-2"><div><span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-extrabold text-blue-800">{media.tipo}</span><h4 className="mt-2 font-bold">{media.legenda || media.textoAlternativo || `Mídia ${media.midiaId}`}</h4></div><button type="button" onClick={() => void deleteMedia(media.midiaId, media.versaoLinha)} className="rounded-lg border border-rose-200 p-2 text-rose-700"><Trash2 className="h-4 w-4" /></button></div>{media.url && <a href={media.url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 break-all text-xs font-bold text-[#1769AA]">Abrir mídia <ExternalLink className="h-3 w-3" /></a>}</article>)}</div>
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4"><h3 className="flex items-center gap-2 font-extrabold"><Upload className="h-4 w-4 text-[#1769AA]" />Enviar imagem do computador</h3><p className="mt-1 text-xs text-slate-600">A imagem será guardada no SQL Server. Formatos aceitos: JPG, PNG e WebP, com até 5 MB.</p><div className="mt-4 grid gap-3 md:grid-cols-2"><label className="md:col-span-2"><span className={labelClass}>Arquivo *</span><input key={imageForm.arquivo?.name ?? 'sem-arquivo'} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(event) => setImageForm({ ...imageForm, arquivo: event.target.files?.[0] ?? null })} className={`${fieldClass} file:mr-3 file:rounded-md file:border-0 file:bg-blue-100 file:px-3 file:py-1 file:text-xs file:font-bold file:text-blue-900`} /></label><label><span className={labelClass}>Texto alternativo * (acessibilidade)</span><input value={imageForm.textoAlternativo} maxLength={500} onChange={(event) => setImageForm({ ...imageForm, textoAlternativo: event.target.value })} placeholder="Ex.: Tela de consulta de protocolo com o botão Buscar destacado" className={fieldClass} /></label><label><span className={labelClass}>Ordem</span><input type="number" min={1} value={imageForm.ordem} onChange={(event) => setImageForm({ ...imageForm, ordem: Number(event.target.value) })} className={fieldClass} /></label><label className="md:col-span-2"><span className={labelClass}>Legenda opcional</span><input value={imageForm.legenda} maxLength={1000} onChange={(event) => setImageForm({ ...imageForm, legenda: event.target.value })} className={fieldClass} /></label></div><button type="button" disabled={!editor.artigoId || !imageForm.arquivo || saving} onClick={() => void uploadImage()} className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#1769AA] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Enviar imagem</button></div>
+                  <details className="rounded-xl border bg-slate-50 p-4"><summary className="cursor-pointer font-extrabold">Adicionar vídeo ou mídia por URL HTTPS</summary><p className="mt-2 text-xs text-slate-500">Use este modo para vídeos e conteúdos hospedados em endereço institucional aprovado.</p><div className="mt-4 grid gap-3 md:grid-cols-2"><label><span className={labelClass}>Tipo</span><select value={mediaForm.tipo} onChange={(event) => setMediaForm({ ...mediaForm, tipo: event.target.value })} className={fieldClass}><option value="VIDEO">Vídeo</option><option value="IMAGEM">Imagem externa</option><option value="ARQUIVO">Arquivo</option></select></label><label><span className={labelClass}>Ordem</span><input type="number" min={1} value={mediaForm.ordem} onChange={(event) => setMediaForm({ ...mediaForm, ordem: Number(event.target.value) })} className={fieldClass} /></label><label className="md:col-span-2"><span className={labelClass}>URL HTTPS</span><input value={mediaForm.url} onChange={(event) => setMediaForm({ ...mediaForm, url: event.target.value })} placeholder="https://…" className={fieldClass} /></label><label><span className={labelClass}>Texto alternativo</span><input value={mediaForm.textoAlternativo} onChange={(event) => setMediaForm({ ...mediaForm, textoAlternativo: event.target.value })} className={fieldClass} /></label><label><span className={labelClass}>Legenda</span><input value={mediaForm.legenda} onChange={(event) => setMediaForm({ ...mediaForm, legenda: event.target.value })} className={fieldClass} /></label></div><button type="button" disabled={!editor.artigoId || saving} onClick={() => void addMedia()} className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-4 py-2 text-xs font-bold text-blue-900 disabled:opacity-40"><Plus className="h-4 w-4" />Adicionar por URL</button></details>
+                  <div><h3 className="mb-3 font-extrabold">Mídias do artigo</h3><div className="grid gap-3 sm:grid-cols-2">{detail?.midias.filter((item) => item.ativa).map((media) => { const mediaUrl = media.url ?? (media.possuiConteudoBinario ? urlConteudoMidiaAdmin(media.midiaId) : null); return <article key={media.midiaId} className="overflow-hidden rounded-xl border bg-white"><div className="flex items-start justify-between gap-2 p-4"><div><span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-extrabold text-blue-800">{media.tipo} • {media.origem}</span><h4 className="mt-2 font-bold">{media.legenda || media.textoAlternativo || `Mídia ${media.midiaId}`}</h4>{media.tamanhoBytes && <p className="mt-1 text-[11px] text-slate-500">{(media.tamanhoBytes / 1024 / 1024).toFixed(2)} MB</p>}</div><button type="button" onClick={() => void deleteMedia(media.midiaId, media.versaoLinha)} className="rounded-lg border border-rose-200 p-2 text-rose-700"><Trash2 className="h-4 w-4" /></button></div>{media.tipo === 'IMAGEM' && mediaUrl && <img src={mediaUrl} alt={media.textoAlternativo || media.legenda || 'Imagem do artigo'} className="max-h-64 w-full border-t bg-slate-50 object-contain" loading="lazy" />}{media.tipo !== 'IMAGEM' && mediaUrl && <a href={mediaUrl} target="_blank" rel="noreferrer" className="mx-4 mb-4 inline-flex items-center gap-1 break-all text-xs font-bold text-[#1769AA]">Abrir mídia <ExternalLink className="h-3 w-3" /></a>}</article>; })}</div></div>
                 </div>}
               </div>
             </div>
