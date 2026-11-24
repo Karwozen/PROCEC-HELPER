@@ -120,6 +120,24 @@ Os 29 artigos importados permanecem como `RASCUNHO` até serem publicados
 individualmente pelo painel. Por isso, o portal público inicialmente pode mostrar
 zero artigos.
 
+## Iniciar no Windows com dois cliques
+
+Na raiz do projeto, use `Iniciar sistema.bat` para iniciar o servidor local e
+abrir `http://localhost:5080/`. Mantenha a janela aberta ou minimizada.
+O admin fica em `http://localhost:5080/admin`. Para encerrar, use
+`Parar sistema.bat`.
+
+Para iniciar minimizado ao entrar no Windows, execute uma vez
+`Ativar inicio automatico.bat`. Para remover essa opção, use
+`Desativar inicio automatico.bat`. O início automático vem desativado e não
+abre o navegador. Os arquivos usam o usuário atual e dispensam administrador.
+Se mover a pasta, desative a opção antes e ative novamente no novo local.
+
+É necessário ter o .NET SDK, o frontend integrado em `wwwroot` e a conexão do
+banco configurada em User Secrets. O iniciador compila a API; depois de alterar
+a interface, rode `scripts/integrar-api-local.ps1` com o servidor parado.
+Veja também `COMO INICIAR.txt`.
+
 ## Validação
 
 ```powershell

@@ -13,6 +13,13 @@ Atualizado em: 24/11/2026
 - Após o responsável encerrar o terminal antigo, a porta 5080 foi confirmada livre. Frontend integrado novamente, API recompilada com `--no-incremental` e iniciada com o perfil `http`. Em `http://localhost:5080`, saúde `OK`, banco `CONECTADO`, portal e admin HTTP 200, sessão `ADMINISTRADOR` e arquivo JavaScript da interface recuperada confirmados. A instância temporária da porta 5081 foi encerrada.
 - Pendências de cobertura herdadas: primeira gravação real da nova ordem em um rascunho autorizado, upload de imagem em rascunho após a migração 14, transição editorial concorrente completa e testes com contas institucionais `EDITOR`/`PUBLICADOR`.
 
+## Iniciadores locais em 24/11/2026
+
+- Adicionados quatro arquivos BAT na raiz: iniciar, parar, ativar e desativar o início automático. `scripts/sistema-local.ps1` localiza o SDK, reconhece uma instância existente, inicia a API no perfil `http` e abre o navegador após HTTP 200. A janela deve ficar aberta ou minimizada.
+- O início automático usa um atalho na pasta Inicializar do usuário atual, com console minimizado e sem abrir navegador. A opção está desativada; o responsável pode ativá-la com o BAT correspondente. Se mover a pasta, desativar antes e reativar no novo local.
+- Conferidos sintaxe PowerShell, reconhecimento da instância existente, parada real, nova inicialização pelo BAT e criação/remoção do atalho (alvo, argumentos e janela minimizada). Não houve reinício ou logout real durante o teste. O encerramento valida o executável desta pasta antes de parar a API.
+- Nenhuma alteração no banco ou nas credenciais. Instruções disponíveis em `COMO INICIAR.txt` e no README.
+
 ## Objetivo
 
 Central de ajuda pública para dúvidas e erros dos sistemas da COPI/Prefeitura de Curitiba. O portal reúne artigos estruturados, passos, links, imagens e vídeos. A área administrativa permite criar, revisar, publicar, arquivar e manter o conteúdo utilizando SQL Server.

@@ -1,0 +1,22 @@
+CENTRAL DE AJUDA - EXECUCAO LOCAL
+
+Iniciar sistema.bat: inicia o servidor e abre o portal no navegador.
+Mantenha a janela aberta ou minimizada enquanto utiliza o sistema.
+Parar sistema.bat: encerra a API desta pasta na porta 5080.
+
+Ativar inicio automatico.bat: inicia o servidor minimizado no proximo login
+do seu usuario no Windows, sem abrir o navegador automaticamente.
+Desativar inicio automatico.bat: remove essa inicializacao automatica.
+A opcao automatica vem desativada; ative apenas se desejar.
+Se mover a pasta, desative antes e ative novamente no novo local.
+
+Portal: http://localhost:5080/
+Admin: http://localhost:5080/admin
+
+Nao precisa abrir o Codex ou executar como administrador.
+E necessario manter o .NET SDK instalado e ter acesso ao banco configurado.
+Depois de mudar a interface, integre-a novamente com o servidor parado:
+
+powershell -ExecutionPolicy Bypass -File .\scripts\integrar-api-local.ps1 -ApiProjectPath .\backend\CentralAjuda.Api
+
+Estes arquivos sao para desenvolvimento local nesta maquina.
