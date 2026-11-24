@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink, ShieldCheck, Lock } from 'lucide-react';
 import { SITE_LINKS } from '../siteConfig';
+import { CrystalBrand } from './CrystalVisuals';
 
 export function Footer({ onNavigateAdmin }: { onNavigateAdmin: () => void }) {
   return (
@@ -10,8 +11,9 @@ export function Footer({ onNavigateAdmin }: { onNavigateAdmin: () => void }) {
             {/* Col 1: Institutional */}
             <div className="space-y-3">
               <div className="flex items-center gap-2">
+                <CrystalBrand />
                 <span className="font-extrabold text-white text-base tracking-tight">
-                  COPI — Prefeitura de Curitiba
+                  Central de Ajuda COPI
                 </span>
               </div>
               <p className="text-slate-400 text-xs leading-relaxed max-w-sm">

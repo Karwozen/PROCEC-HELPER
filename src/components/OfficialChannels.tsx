@@ -12,7 +12,7 @@ export function OfficialChannels({ onBack }: OfficialChannelsProps) {
       case 'procec':
         return <FileText className="w-5 h-5 text-blue-600" />;
       case 'consulta de protocolo':
-        return <FileText className="w-5 h-5 text-indigo-600" />;
+        return <FileText className="w-5 h-5 text-blue-600" />;
       case 'agenda online':
         return <Calendar className="w-5 h-5 text-emerald-600" />;
       case 'e-cidadão':
@@ -20,7 +20,7 @@ export function OfficialChannels({ onBack }: OfficialChannelsProps) {
       case 'nota curitibana':
         return <Receipt className="w-5 h-5 text-amber-600" />;
       case 'vídeos e manuais':
-        return <Video className="w-5 h-5 text-purple-600" />;
+        return <Video className="w-5 h-5 text-blue-600" />;
       case 'central 156':
         return <PhoneCall className="w-5 h-5 text-emerald-700" />;
       default:

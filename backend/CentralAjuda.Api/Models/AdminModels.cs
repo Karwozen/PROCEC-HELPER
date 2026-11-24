@@ -117,6 +117,10 @@ public sealed record AdminArtigoDetalheDto(
     IReadOnlyList<AdminLinkDto> Links,
     IReadOnlyList<AdminVersaoDto> Versoes);
 
+public sealed record EstadoEdicaoArtigoDto(
+    int ArtigoId,
+    string Status);
+
 public sealed record SalvarArtigoRequest(
     int SistemaId,
     int CategoriaId,

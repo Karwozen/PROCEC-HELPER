@@ -47,6 +47,9 @@ export interface Artigo {
   atualizado_em?: string;
   links_oficiais?: ArtigoLink[];
   midias?: ArtigoMidia[];
+  blocos_conteudo?: ({ kind: 'steps' } | { kind: 'section'; section: {
+    ordem: number; tipo: string; titulo: string | null; conteudo: string; iniciaRecolhida: boolean;
+  } })[];
 }
 
 export interface LinkOficial {

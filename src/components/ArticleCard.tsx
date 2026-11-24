@@ -17,7 +17,7 @@ export function ArticleCard({ artigo, onSelect, isPopular = false }: ArticleCard
       case 'Agenda Online':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
       case 'e-Cidadão':
-        return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+        return 'bg-blue-50 text-blue-800 border-blue-200';
       case 'Nota Curitibana':
         return 'bg-amber-50 text-amber-900 border-amber-200';
       case 'Geral':
@@ -27,7 +27,7 @@ export function ArticleCard({ artigo, onSelect, isPopular = false }: ArticleCard
 
   return (
     <article 
-      className="bg-white rounded-xl border border-slate-200/90 hover:border-[#1769AA] p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group focus-within:ring-2 focus-within:ring-[#1769AA]"
+      className="article-card bg-white rounded-2xl border border-slate-200 hover:border-blue-300 p-6 hover:shadow-lg hover:shadow-blue-900/5 transition-all flex flex-col justify-between group focus-within:ring-2 focus-within:ring-blue-700"
     >
       <div>
         {/* Badges: Sistema & Categoria */}
@@ -68,15 +68,15 @@ export function ArticleCard({ artigo, onSelect, isPopular = false }: ArticleCard
       <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
         <span className="text-xs text-slate-500 font-medium flex items-center gap-1">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-          Passo a passo recomendado
+          Orientação completa
         </span>
         <button
           type="button"
           onClick={() => onSelect(artigo)}
-          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1769AA] group-hover:text-[#123B67] group-hover:translate-x-0.5 transition-all focus:outline-none"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
           aria-label={`Ver orientação completa sobre: ${artigo.titulo}`}
         >
-          <span>Ver solução</span>
+          <span>Ler orientação</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>

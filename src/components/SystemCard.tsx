@@ -1,12 +1,4 @@
-import React from 'react';
-import { 
-  FileText, 
-  Calendar, 
-  UserCheck, 
-  Receipt, 
-  Layers, 
-  ChevronRight 
-} from 'lucide-react';
+import { Layers, ChevronRight } from 'lucide-react';
 import { Sistema } from '../types';
 
 interface SystemCardsSectionProps {
@@ -19,52 +11,42 @@ const SYSTEMS_INFO: Array<{
   id: Sistema;
   nome: string;
   descricao: string;
+  logo?: string;
 }> = [
   {
     id: 'PROCEC',
     nome: 'PROCEC',
+    logo: new URL('../assets/systems/procec.png', import.meta.url).href,
     descricao: 'Processos e protocolos eletrônicos, anexos e complementações.',
   },
   {
     id: 'Agenda Online',
     nome: 'Agenda Online',
+    logo: new URL('../assets/systems/agenda-online.png', import.meta.url).href,
     descricao: 'Agendamento e cancelamento de atendimento presencial.',
   },
   {
     id: 'e-Cidadão',
     nome: 'e-Cidadão',
+    logo: new URL('../assets/systems/e-cidadao.png', import.meta.url).href,
     descricao: 'Cadastro único municipal, login e recuperação de acesso.',
   },
   {
     id: 'Nota Curitibana',
     nome: 'Nota Curitibana',
+    logo: new URL('../assets/systems/nota-curitibana.png', import.meta.url).href,
     descricao: 'Créditos no IPTU, resgates bancários e sorteios.',
   },
   {
     id: 'Geral',
-    nome: 'Outros Sistemas & Geral',
+    nome: 'Geral',
     descricao: 'Navegadores, arquivos pesados e orientações transversais.',
   }
 ];
 
 export function SystemCardsSection({ selectedSistema, onSelectSistema, counts = {} }: SystemCardsSectionProps) {
-  const getIcon = (sistema: Sistema) => {
-    switch (sistema) {
-      case 'PROCEC':
-        return <FileText className="w-5 h-5 text-[#1769AA]" aria-hidden="true" />;
-      case 'Agenda Online':
-        return <Calendar className="w-5 h-5 text-emerald-600" aria-hidden="true" />;
-      case 'e-Cidadão':
-        return <UserCheck className="w-5 h-5 text-blue-700" aria-hidden="true" />;
-      case 'Nota Curitibana':
-        return <Receipt className="w-5 h-5 text-amber-700" aria-hidden="true" />;
-      case 'Geral':
-        return <Layers className="w-5 h-5 text-slate-700" aria-hidden="true" />;
-    }
-  };
-
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+    <div className="crystal-system-grid">
       {SYSTEMS_INFO.map((sys) => {
         const articleCount = counts[sys.id] ?? 0;
         const isSelected = selectedSistema === sys.id;
@@ -75,32 +57,30 @@ export function SystemCardsSection({ selectedSistema, onSelectSistema, counts = 
             type="button"
             onClick={() => onSelectSistema(sys.id)}
             aria-pressed={isSelected}
-            className={`text-left p-4 rounded-xl border transition-all flex items-start justify-between gap-3 group focus:outline-none focus:ring-2 focus:ring-[#1769AA] ${
+            data-system={sys.id}
+            className={`crystal-system-card system-card relative flex flex-col rounded-2xl border p-5 text-left transition-all group focus:outline-none focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 sm:p-6 ${
               isSelected 
                 ? 'bg-blue-50/80 border-[#1769AA] ring-1 ring-[#1769AA] shadow-xs' 
-                : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
+                : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-900/5'
             }`}
           >
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-lg bg-slate-100 group-hover:bg-blue-50 transition-colors shrink-0 mt-0.5">
-                {getIcon(sys.id)}
+            <div className="flex w-full flex-col items-start gap-4">
+              <div className="crystal-system-brand" aria-hidden="true">
+                {sys.logo ? <img src={sys.logo} alt="" width={240} height={90} draggable={false} /> : <span className="crystal-icon crystal-icon-blue"><Layers aria-hidden="true" /></span>}
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#1769AA] transition-colors">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors">
                     {sys.nome}
                   </h3>
-                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                    {articleCount} {articleCount === 1 ? 'guia' : 'guias'}
-                  </span>
                 </div>
-                <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
                   {sys.descricao}
                 </p>
               </div>
             </div>
 
-            <ChevronRight className={`w-4 h-4 shrink-0 transition-transform ${isSelected ? 'text-[#1769AA] translate-x-0.5' : 'text-slate-400 group-hover:text-slate-600'}`} aria-hidden="true" />
+            <div className="mt-auto flex w-full items-center justify-between pt-5"><span className="text-xs font-semibold text-slate-500">{articleCount ? `${articleCount} ${articleCount === 1 ? 'orientação disponível' : 'orientações disponíveis'}` : 'Nenhuma orientação publicada'}</span><ChevronRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-blue-700" aria-hidden="true" /></div>
           </button>
         );
       })}

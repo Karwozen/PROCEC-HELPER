@@ -219,6 +219,27 @@ public sealed class AdminRepository(SqlConnectionFactory connectionFactory)
         return new AdminArtigoDetalheDto(artigo, secoes, passos, midias, links, versoes);
     }
 
+    public async Task<EstadoEdicaoArtigoDto?> ObterEstadoEdicaoAsync(
+        int? artigoId,
+        int? midiaId,
+        CancellationToken ct)
+    {
+        await using var connection = await connectionFactory.AbrirAsync(ct);
+        await using var command = CriarProcedure(connection, "portal.sp_Admin_ObterEstadoEdicao");
+        command.Parameters.AddNullableInt("@ArtigoId", artigoId);
+        command.Parameters.AddNullableInt("@MidiaId", midiaId);
+
+        await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, ct);
+        if (!await reader.ReadAsync(ct))
+        {
+            return null;
+        }
+
+        return new EstadoEdicaoArtigoDto(
+            reader.GetInt32("ArtigoId"),
+            reader.GetString("Status"));
+    }
+
     public async Task<OperacaoArtigoDto> SalvarArtigoAsync(
         int? artigoId,
         SalvarArtigoRequest request,

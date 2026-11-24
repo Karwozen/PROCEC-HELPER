@@ -27,6 +27,7 @@ import {
 import { Artigo, Sistema } from '../types';
 import { getFontesForArtigo, getArtigosRelacionados, getVideoTutorialForArtigo } from '../utils/search';
 import { api } from '../api';
+import { ArticleContentSection } from './ArticleContentSection';
 
 interface ArticleDetailProps {
   artigo: Artigo;
@@ -107,7 +108,7 @@ export function ArticleDetail({
       case 'Agenda Online':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
       case 'e-Cidadão':
-        return 'bg-indigo-50 text-indigo-800 border-indigo-200';
+        return 'bg-blue-50 text-blue-800 border-blue-200';
       case 'Nota Curitibana':
         return 'bg-amber-50 text-amber-900 border-amber-200';
       case 'Geral':
@@ -172,6 +173,135 @@ export function ArticleDetail({
       }
     ]
   };
+
+  const stepContent = (totalPassos > 0 ? <section aria-labelledby="solucao-heading" className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-6">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#1769AA] block">
+              Passo a passo recomendado
+            </span>
+            <h2 id="solucao-heading" className="text-base sm:text-lg font-bold text-slate-900">
+              {showAllSteps ? 'Todos os passos da solução' : `Passo ${currentStep + 1} de ${totalPassos}`}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAllSteps((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
+          >
+            {showAllSteps ? (
+              <>
+                <Compass className="w-3.5 h-3.5" />
+                <span>Modo guiado (passo a passo)</span>
+              </>
+            ) : (
+              <>
+                <List className="w-3.5 h-3.5" />
+                <span>Ver todos os passos</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Visual Progress Bar in Stepper Mode */}
+        {!showAllSteps && (
+          <div className="space-y-2" aria-hidden="true">
+            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#1769AA] transition-all duration-300 rounded-full"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] font-semibold text-slate-500">
+              <span>Início</span>
+              <span>{progressPercent}% concluído</span>
+              <span>Conclusão</span>
+            </div>
+          </div>
+        )}
+
+        {/* STEPPER MODE: Mostra um passo por vez */}
+        {!showAllSteps ? (
+          <div className="space-y-6">
+            <div className="p-5 sm:p-6 rounded-xl bg-slate-50/80 border border-slate-200 min-h-[140px] flex items-start gap-4">
+              <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#123B67] text-white text-sm font-bold shrink-0 mt-0.5 shadow-xs">
+                {currentStep + 1}
+              </span>
+              <div className="space-y-3 flex-1">
+                <p className="text-base sm:text-lg text-slate-900 font-medium leading-relaxed">
+                  {artigo.passos[currentStep]}
+                </p>
+                <div className="text-xs text-slate-500 flex items-center gap-1.5 pt-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Siga a instrução acima e clique em avançar quando concluir.</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Navigation Controls */}
+            <div className="hidden md:flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={handlePrevStep}
+                disabled={currentStep === 0}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${
+                  currentStep === 0
+                    ? 'text-slate-300 bg-slate-50 border border-slate-200 cursor-not-allowed'
+                    : 'text-slate-700 bg-white border border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Passo anterior</span>
+              </button>
+
+              {currentStep < totalPassos - 1 ? (
+                <button
+                  type="button"
+                  onClick={handleNextStep}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1769AA] hover:bg-[#123B67] text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
+                >
+                  <span>Próximo passo</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('feedback-section');
+                    el?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E612D] hover:bg-[#164D23] text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Concluir passos</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* MODO LISTA COMPLETA */
+          <ol className="space-y-3">
+            {artigo.passos.map((passo, index) => (
+              <li
+                key={index}
+                className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50/70 border border-slate-200"
+              >
+                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-[#123B67] text-white text-xs font-bold shrink-0 mt-0.5">
+                  {index + 1}
+                </span>
+                <div className="text-sm sm:text-base text-slate-800 leading-relaxed font-medium">
+                  {passo}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section> : (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          Este artigo ainda não possui passos cadastrados. Utilize os links oficiais abaixo ou procure o atendimento da Prefeitura.
+        </section>
+      ));
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-5 sm:py-7 space-y-6 pb-24 md:pb-8">
@@ -268,7 +398,7 @@ export function ArticleDetail({
         </p>
 
         {/* 3. Seção "Antes de começar" */}
-        {artigo.sintomas && artigo.sintomas.length > 0 && (
+        {!artigo.blocos_conteudo && artigo.sintomas && artigo.sintomas.length > 0 && (
           <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl p-3.5 text-xs sm:text-sm text-amber-900 space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-amber-950">
               <Info className="w-4 h-4 text-amber-700 shrink-0" />
@@ -322,139 +452,14 @@ export function ArticleDetail({
       )}
 
       {/* 5. Stepper Guiado ou Modo Completo */}
-      {totalPassos > 0 ? <section aria-labelledby="solucao-heading" className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-xs space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#1769AA] block">
-              Passo a passo recomendado
-            </span>
-            <h2 id="solucao-heading" className="text-base sm:text-lg font-bold text-slate-900">
-              {showAllSteps ? 'Todos os passos da solução' : `Passo ${currentStep + 1} de ${totalPassos}`}
-            </h2>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowAllSteps((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
-          >
-            {showAllSteps ? (
-              <>
-                <Compass className="w-3.5 h-3.5" />
-                <span>Modo guiado (passo a passo)</span>
-              </>
-            ) : (
-              <>
-                <List className="w-3.5 h-3.5" />
-                <span>Ver todos os passos</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Visual Progress Bar in Stepper Mode */}
-        {!showAllSteps && (
-          <div className="space-y-2" aria-hidden="true">
-            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-[#1769AA] transition-all duration-300 rounded-full"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] font-semibold text-slate-500">
-              <span>Início</span>
-              <span>{progressPercent}% concluído</span>
-              <span>Conclusão</span>
-            </div>
-          </div>
-        )}
-
-        {/* STEPPER MODE: Mostra um passo por vez */}
-        {!showAllSteps ? (
-          <div className="space-y-6">
-            <div className="p-5 sm:p-6 rounded-xl bg-slate-50/80 border border-slate-200 min-h-[140px] flex items-start gap-4">
-              <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#123B67] text-white text-sm font-bold shrink-0 mt-0.5 shadow-xs">
-                {currentStep + 1}
-              </span>
-              <div className="space-y-3 flex-1">
-                <p className="text-base sm:text-lg text-slate-900 font-medium leading-relaxed">
-                  {artigo.passos[currentStep]}
-                </p>
-                <div className="text-xs text-slate-500 flex items-center gap-1.5 pt-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Siga a instrução acima e clique em avançar quando concluir.</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Desktop Navigation Controls */}
-            <div className="hidden md:flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={handlePrevStep}
-                disabled={currentStep === 0}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-colors ${
-                  currentStep === 0
-                    ? 'text-slate-300 bg-slate-50 border border-slate-200 cursor-not-allowed'
-                    : 'text-slate-700 bg-white border border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Passo anterior</span>
-              </button>
-
-              {currentStep < totalPassos - 1 ? (
-                <button
-                  type="button"
-                  onClick={handleNextStep}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1769AA] hover:bg-[#123B67] text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
-                >
-                  <span>Próximo passo</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const el = document.getElementById('feedback-section');
-                    el?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E612D] hover:bg-[#164D23] text-white shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Concluir passos</span>
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          /* MODO LISTA COMPLETA */
-          <ol className="space-y-3">
-            {artigo.passos.map((passo, index) => (
-              <li 
-                key={index}
-                className="flex items-start gap-3.5 p-4 rounded-xl bg-slate-50/70 border border-slate-200"
-              >
-                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-[#123B67] text-white text-xs font-bold shrink-0 mt-0.5">
-                  {index + 1}
-                </span>
-                <div className="text-sm sm:text-base text-slate-800 leading-relaxed font-medium">
-                  {passo}
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section> : (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-          Este artigo ainda não possui passos cadastrados. Utilize os links oficiais abaixo ou procure o atendimento da Prefeitura.
-        </section>
-      )}
+      {artigo.blocos_conteudo ? artigo.blocos_conteudo.map((block, index) => block.kind === 'steps'
+        ? <React.Fragment key="passos">{stepContent}</React.Fragment>
+        : <React.Fragment key={`secao:${index}`}><ArticleContentSection section={block.section} /></React.Fragment>) : stepContent}
 
       {/* 6. Seções Recolhíveis (Accordions para informações complementares) */}
       <section aria-label="Informações complementares" className="space-y-3">
         {/* Accordion 1: Possíveis Causas */}
-        {artigo.possiveis_causas && artigo.possiveis_causas.length > 0 && (
+        {!artigo.blocos_conteudo && artigo.possiveis_causas && artigo.possiveis_causas.length > 0 && (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <button
               type="button"
@@ -481,7 +486,7 @@ export function ArticleDetail({
         )}
 
         {/* Accordion 2: Quando procurar atendimento oficial */}
-        {artigo.quando_procurar_atendimento && (
+        {!artigo.blocos_conteudo && artigo.quando_procurar_atendimento && (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <button
               type="button"

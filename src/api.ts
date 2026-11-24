@@ -36,12 +36,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       details = undefined;
     }
 
-    const message =
-      typeof details === 'object' && details !== null && 'mensagem' in details
+    const problemMessage = typeof details === 'object' && details !== null
+      ? 'mensagem' in details
         ? String((details as { mensagem: unknown }).mensagem)
-        : response.status === 401 || response.status === 403
-          ? 'Seu usuário Windows não possui autorização para acessar esta área.'
-          : `A API retornou o erro ${response.status}.`;
+        : 'detail' in details && (details as { detail: unknown }).detail
+          ? String((details as { detail: unknown }).detail)
+          : 'title' in details && (details as { title: unknown }).title
+            ? String((details as { title: unknown }).title)
+            : null
+      : null;
+
+    const message = problemMessage
+      ?? (response.status === 401 || response.status === 403
+        ? 'Seu usuário Windows não possui autorização para acessar esta área.'
+        : response.status >= 500
+          ? 'O serviço está temporariamente indisponível. Tente novamente em alguns instantes.'
+          : `A API retornou o erro ${response.status}.`);
 
     throw new ApiError(message, response.status, details);
   }
@@ -153,8 +163,10 @@ export interface AdminSessao {
   perfil: string;
 }
 
+export type ArtigoStatus = 'RASCUNHO' | 'EM_REVISAO' | 'PUBLICADO' | 'ARQUIVADO';
+
 export interface AdminArtigoResumo extends ArtigoResumoApi {
-  status: 'RASCUNHO' | 'PUBLICADO' | 'ARQUIVADO';
+  status: ArtigoStatus;
   numeroVersaoAtual: number;
   criadoEm: string;
   arquivadoEm: string | null;

@@ -299,6 +299,13 @@ admin.MapPut("/artigos/{artigoId:int}", async (
         return Results.BadRequest(new { mensagem = "VersaoLinha invalida." });
     }
 
+    var bloqueioEdicao = await ValidarEdicaoRascunhoAsync(
+        artigoId, null, repository, ct);
+    if (bloqueioEdicao is not null)
+    {
+        return bloqueioEdicao;
+    }
+
     var usuario = UsuarioAutenticado.FromClaims(context.User);
     var resultado = await repository.SalvarArtigoAsync(
         artigoId,
@@ -328,6 +335,13 @@ admin.MapPut("/artigos/{artigoId:int}/conteudo", async (
         return Results.BadRequest(new { mensagem = "VersaoLinha invalida." });
     }
 
+    var bloqueioEdicao = await ValidarEdicaoRascunhoAsync(
+        artigoId, null, repository, ct);
+    if (bloqueioEdicao is not null)
+    {
+        return bloqueioEdicao;
+    }
+
     var usuario = UsuarioAutenticado.FromClaims(context.User);
     var resultado = await repository.SalvarConteudoAsync(
         artigoId,
@@ -347,7 +361,7 @@ admin.MapPatch("/artigos/{artigoId:int}/status", async (
     CancellationToken ct) =>
 {
     var status = request.Status?.Trim().ToUpperInvariant();
-    if (status is not ("RASCUNHO" or "PUBLICADO" or "ARQUIVADO"))
+    if (status is not ("RASCUNHO" or "EM_REVISAO" or "PUBLICADO" or "ARQUIVADO"))
     {
         return Results.BadRequest(new { mensagem = "Status invalido." });
     }
@@ -381,6 +395,13 @@ admin.MapPost("/artigos/{artigoId:int}/midias", async (
         return Results.BadRequest(new { mensagem = erro });
     }
 
+    var bloqueioEdicao = await ValidarEdicaoRascunhoAsync(
+        artigoId, null, repository, ct);
+    if (bloqueioEdicao is not null)
+    {
+        return bloqueioEdicao;
+    }
+
     var usuario = UsuarioAutenticado.FromClaims(context.User);
     var resultado = await repository.SalvarMidiaUrlAsync(
         null,
@@ -400,6 +421,13 @@ admin.MapPost("/artigos/{artigoId:int}/imagens", async (
     AdminRepository repository,
     CancellationToken ct) =>
 {
+    var bloqueioEdicao = await ValidarEdicaoRascunhoAsync(
+        artigoId, null, repository, ct);
+    if (bloqueioEdicao is not null)
+    {
+        return bloqueioEdicao;
+    }
+
     if (!request.HasFormContentType)
     {
         return Results.BadRequest(new { mensagem = "Envie a imagem como formulario multipart/form-data." });
@@ -529,6 +557,13 @@ admin.MapPut("/artigos/{artigoId:int}/midias/{midiaId:int}", async (
         return Results.BadRequest(new { mensagem = "VersaoLinha invalida." });
     }
 
+    var bloqueioEdicao = await ValidarEdicaoRascunhoAsync(
+        artigoId, null, repository, ct);
+    if (bloqueioEdicao is not null)
+    {
+        return bloqueioEdicao;
+    }
+
     var usuario = UsuarioAutenticado.FromClaims(context.User);
     var resultado = await repository.SalvarMidiaUrlAsync(
         midiaId,
@@ -551,6 +586,13 @@ admin.MapPost("/midias/{midiaId:int}/desativar", async (
     if (!TryConverterVersao(request.VersaoLinha, out var versaoLinha))
     {
         return Results.BadRequest(new { mensagem = "VersaoLinha invalida." });
+    }
+
+    var bloqueioEdicao = await ValidarEdicaoRascunhoAsync(
+        null, midiaId, repository, ct);
+    if (bloqueioEdicao is not null)
+    {
+        return bloqueioEdicao;
     }
 
     var usuario = UsuarioAutenticado.FromClaims(context.User);
@@ -590,6 +632,29 @@ app.MapFallback(async context =>
 
 app.Run();
 
+static async Task<IResult?> ValidarEdicaoRascunhoAsync(
+    int? artigoId,
+    int? midiaId,
+    AdminRepository repository,
+    CancellationToken ct)
+{
+    var estado = await repository.ObterEstadoEdicaoAsync(artigoId, midiaId, ct);
+    if (estado is null)
+    {
+        return Results.NotFound(new { mensagem = "Artigo ou midia nao encontrado." });
+    }
+
+    if (!string.Equals(estado.Status, "RASCUNHO", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Conflict(new
+        {
+            mensagem = "Somente artigos em RASCUNHO podem ser editados. Devolva o artigo para rascunho antes de alterar o conteudo."
+        });
+    }
+
+    return null;
+}
+
 static string? NormalizarDispositivo(string? dispositivo)
 {
     if (string.IsNullOrWhiteSpace(dispositivo))
@@ -628,6 +693,8 @@ static string? ValidarArtigo(SalvarArtigoRequest request)
         return "Titulo obrigatorio com no maximo 220 caracteres.";
     if (string.IsNullOrWhiteSpace(request.Slug) || request.Slug.Length > 220)
         return "Slug obrigatorio com no maximo 220 caracteres.";
+    if (!System.Text.RegularExpressions.Regex.IsMatch(request.Slug, "^[a-z0-9]+(?:-[a-z0-9]+)*$"))
+        return "O slug deve conter somente letras minusculas, numeros e hifens.";
     if (string.IsNullOrWhiteSpace(request.Resumo) || request.Resumo.Length > 1000)
         return "Resumo obrigatorio com no maximo 1000 caracteres.";
     if (request.OrdemExibicao < 0)
@@ -653,18 +720,29 @@ static string? ValidarConteudo(SalvarConteudoRequest request)
 {
     if (request.Secoes is null || request.Passos is null || request.Links is null)
         return "As colecoes de secoes, passos e links sao obrigatorias.";
+    if (request.Secoes.Count > 30 || request.Passos.Count > 100 || request.Links.Count > 100)
+        return "O artigo ultrapassou o limite de secoes, passos ou links.";
     if (request.Passos.Count == 0)
         return "Informe pelo menos um passo.";
-    if (request.Secoes.Any(item => item.Ordem <= 0 || string.IsNullOrWhiteSpace(item.Conteudo)))
+    if (request.Secoes.Any(item =>
+            item.Ordem <= 0 ||
+            string.IsNullOrWhiteSpace(item.Conteudo) ||
+            item.Conteudo.Length > 4000 ||
+            item.Titulo is { Length: > 200 }))
         return "Uma ou mais secoes possuem dados invalidos.";
     if (request.Passos.Any(item =>
             item.Ordem <= 0 ||
             string.IsNullOrWhiteSpace(item.Titulo) ||
-            string.IsNullOrWhiteSpace(item.Instrucao)))
+            item.Titulo.Length > 200 ||
+            string.IsNullOrWhiteSpace(item.Instrucao) ||
+            item.Instrucao.Length > 4000 ||
+            item.Aviso is { Length: > 1000 }))
         return "Um ou mais passos possuem dados invalidos.";
     if (request.Links.Any(item =>
             item.Ordem <= 0 ||
             string.IsNullOrWhiteSpace(item.Titulo) ||
+            item.Titulo.Length > 200 ||
+            item.Url.Length > 2048 ||
             !Uri.TryCreate(item.Url, UriKind.Absolute, out var uri) ||
             uri.Scheme != Uri.UriSchemeHttps))
         return "Um ou mais links possuem dados invalidos ou nao utilizam HTTPS.";

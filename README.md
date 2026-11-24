@@ -79,11 +79,42 @@ precisa estar ativo em `portal.UsuariosAdmin`.
 O painel permite:
 
 - criar e editar artigos;
+- pré-visualizar alterações antes da publicação;
 - alterar sistema, categoria, título, resumo, palavras-chave e SEO;
 - editar seções, passos e links oficiais;
 - vincular imagens, vídeos e arquivos por URL HTTPS;
-- publicar, devolver para rascunho ou arquivar;
+- enviar o artigo para revisão, publicar, devolver para rascunho ou arquivar;
 - preservar versões, auditoria e controle de concorrência.
+
+### Fluxo editorial
+
+O fluxo utiliza quatro estados:
+
+1. `RASCUNHO`: conteúdo em elaboração;
+2. `EM_REVISAO`: conteúdo pronto para conferência;
+3. `PUBLICADO`: conteúdo visível no portal público;
+4. `ARQUIVADO`: conteúdo retirado do portal sem perder o histórico.
+
+Os perfis `EDITOR`, `PUBLICADOR` e `ADMINISTRADOR` já existem no banco. O editor
+pode preparar rascunhos e enviá-los para revisão. A publicação e o arquivamento
+ficam reservados aos perfis Publicador e Administrador.
+
+Somente artigos em `RASCUNHO` podem ter dados, conteúdo ou mídias alterados.
+Artigos em revisão, publicados ou arquivados ficam protegidos; para corrigir um
+conteúdo, devolva-o primeiro para rascunho e repita o fluxo de revisão.
+
+Em bancos que já receberam os scripts 01 a 09, execute também:
+
+```text
+10_adicionar_fluxo_editorial.sql
+11_validar_fluxo_editorial.sql
+12_adicionar_bloqueio_edicao.sql
+13_validar_bloqueio_edicao.sql
+```
+
+Os scripts 10 e 12 preservam os artigos existentes. Os scripts 11 e 13 apenas
+conferem a instalação e devem terminar, respectivamente, com
+`FLUXO EDITORIAL APROVADO` e `BLOQUEIO DE EDICAO APROVADO`.
 
 Os 29 artigos importados permanecem como `RASCUNHO` até serem publicados
 individualmente pelo painel. Por isso, o portal público inicialmente pode mostrar

@@ -1,5 +1,6 @@
 import { Artigo } from './types';
 import { ArtigoDetalheApi, ArtigoResumoApi, urlConteudoMidiaPublica } from './api';
+import { contentBlocks } from './utils/contentOrder';
 
 function normalizarSistema(nome: string): Artigo['sistema'] {
   if (nome === 'PROCEC' || nome === 'Agenda Online' || nome === 'e-Cidadão' || nome === 'Nota Curitibana') return nome;
@@ -44,7 +45,8 @@ export function detalheApiParaArtigo(detalhe: ArtigoDetalheApi): Artigo {
     antes_de_comecar: secao('ANTES_DE_COMECAR') ?? '',
     sintomas: linhas(secao('SINTOMAS')),
     possiveis_causas: linhas(secao('CAUSAS')),
-    passos: detalhe.passos.sort((a, b) => a.ordem - b.ordem).map((item) => item.aviso ? `${item.instrucao}\nAtenção: ${item.aviso}` : item.instrucao),
+    passos: [...detalhe.passos].sort((a, b) => a.ordem - b.ordem).map((item) => item.aviso ? `${item.instrucao}\nAtenção: ${item.aviso}` : item.instrucao),
+    blocos_conteudo: contentBlocks(detalhe.secoes, detalhe.passos),
     quando_procurar_atendimento: secao('OBSERVACOES') ?? '',
     links_oficiais: detalhe.links.map((item) => ({ id: item.linkId, titulo: item.titulo, url: item.url, ordem: item.ordem })),
     midias: detalhe.midias.filter((item) => Boolean(item.url) || item.possuiConteudoBinario).map((item) => ({

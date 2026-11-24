@@ -1,0 +1,11 @@
+Você está assumindo a continuidade do projeto Central de Ajuda COPI/Prefeitura de Curitiba.
+
+Antes de alterar qualquer arquivo:
+
+1. Leia `AGENTS.md` e a seção mais recente de `docs/CODEX_HANDOFF.md`.
+2. Execute `git status --short --branch` e preserve qualquer trabalho local.
+3. Confirme a branch em uso e inspecione o diff antes de editar.
+4. Verifique o estado atual do banco com consultas somente leitura antes de propor qualquer script SQL. As estruturas dos scripts 01 a 14 já foram confirmadas no banco em 24/11/2026.
+5. Verifique se existe processo ocupando a porta 5080 antes de compilar ou iniciar a API.
+
+Trabalhe em português do Brasil, explique cada etapa para alguém que está aprendendo SQL Server e não realize ações destrutivas. A interface moderna recuperada está na branch `codex/recuperacao-interface-moderna`. Consulte o handoff para os testes realizados e as pendências reais.

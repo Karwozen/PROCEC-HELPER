@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <title>Conhecimento — Central de Ajuda COPI</title>
+  <defs>
+    <linearGradient id="blue" x1="18" y1="48" x2="105" y2="127" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0053b5"/><stop offset=".6" stop-color="#0873ef"/><stop offset="1" stop-color="#0344a3"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#blue)">
+    <path d="M5 55c0-4 10-4 10 2v6c27 1 43 18 43 39v12l-9 11H37l11-14v-9C48 86 33 78 5 78V55Z"/>
+    <path d="M123 55c0-4-10-4-10 2v6c-27 1-43 18-43 39v12l9 11h12l-11-14v-9c0-16 15-24 43-24V55Z"/>
+    <path d="M61 27h6v87l7 11H54l7-11V27Z"/>
+  </g>
+  <g stroke="url(#blue)" stroke-width="5" stroke-linecap="round">
+    <path d="M64 92C64 65 47 50 34 38"/>
+    <path d="M64 92c0-27 17-42 30-54"/>
+    <path d="M64 99C62 72 39 58 18 53"/>
+    <path d="M64 99c2-27 25-41 46-46"/>
+  </g>
+  <circle cx="64" cy="15" r="10" fill="#08b4db"/>
+  <circle cx="34" cy="35" r="9" fill="#3054e7"/>
+  <circle cx="94" cy="35" r="9" fill="#3054e7"/>
+  <circle cx="17" cy="52" r="8" fill="#08add9"/>
+  <circle cx="111" cy="52" r="8" fill="#08add9"/>
+</svg>
