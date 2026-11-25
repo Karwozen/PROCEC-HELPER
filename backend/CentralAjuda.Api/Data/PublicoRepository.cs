@@ -205,9 +205,19 @@ public sealed class PublicoRepository(SqlConnectionFactory connectionFactory)
         return new ArtigoDetalheDto(cabecalho, secoes, passos, midias, links, revisadoEm);
     }
 
-    public async Task<long> RegistrarFeedbackAsync(
+    public async Task<bool?> ConsultarFeedbackAsync(string slug, byte[] navegadorHash, CancellationToken ct)
+    {
+        await using var connection = await connectionFactory.AbrirAsync(ct);
+        await using var command = CriarProcedure(connection, "portal.sp_Publico_ConsultarFeedback");
+        command.Parameters.AddNVarChar("@Slug", 220, slug);
+        command.Parameters.Add("@NavegadorHash", SqlDbType.Binary, 32).Value = navegadorHash;
+        return await command.ExecuteScalarAsync(ct) is bool resolvido ? resolvido : null;
+    }
+
+    public async Task<FeedbackRegistradoDto?> RegistrarFeedbackAsync(
         string slug,
         bool resolvido,
+        byte[] navegadorHash,
         string origem,
         string? dispositivo,
         CancellationToken ct)
@@ -216,11 +226,14 @@ public sealed class PublicoRepository(SqlConnectionFactory connectionFactory)
         await using var command = CriarProcedure(connection, "portal.sp_Publico_RegistrarFeedback");
         command.Parameters.AddNVarChar("@Slug", 220, slug);
         command.Parameters.Add("@Resolvido", SqlDbType.Bit).Value = resolvido;
+        command.Parameters.Add("@NavegadorHash", SqlDbType.Binary, 32).Value = navegadorHash;
         command.Parameters.AddNVarChar("@Origem", 50, origem);
         command.Parameters.AddNVarChar("@Dispositivo", 30, dispositivo);
 
-        var resultado = await command.ExecuteScalarAsync(ct);
-        return Convert.ToInt64(resultado);
+        await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, ct);
+        return await reader.ReadAsync(ct)
+            ? new FeedbackRegistradoDto(reader.GetInt64("FeedbackId"), reader.GetBoolean("Resolvido"), reader.GetBoolean("Criado"))
+            : null;
     }
 
     public async Task<ConteudoMidiaDto?> ObterConteudoMidiaAsync(

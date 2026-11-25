@@ -179,7 +179,7 @@ export default function App() {
             )}
 
             {articleLoading && <LoadingState />}
-            {!articleLoading && viewMode === 'artigo' && selectedArticle && <ArticleDetail artigo={selectedArticle} allArtigos={artigos} onBack={() => navigate('/artigos')} onSelectArticle={selectArticle} onSelectSistema={(sistema) => selectSistema(sistema)} onNavigateHome={goHome} />}
+            {!articleLoading && viewMode === 'artigo' && selectedArticle && <ArticleDetail key={selectedArticle.id} artigo={selectedArticle} allArtigos={artigos} onBack={() => navigate('/artigos')} onSelectArticle={selectArticle} onSelectSistema={(sistema) => selectSistema(sistema)} onNavigateHome={goHome} />}
             {!articleLoading && viewMode === '404' && <NotFoundArticle slug={missingSlug} popularArticles={topArticles} onNavigateHome={goHome} onSelectArticle={selectArticle} onSearch={(query) => { setSearchQuery(query); navigate('/artigos'); }} />}
             {viewMode === 'canais' && <OfficialChannels onBack={goHome} />}
           </>

@@ -2,6 +2,12 @@
 
 Atualizado em: 25/11/2026
 
+## Limite do feedback público em 25/11/2026
+
+- O portal consulta a resposta por artigo e navegador antes de habilitar os botões. A API usa um cookie anônimo com um ano de duração e o banco guarda só o hash. Repetir ou enviar em paralelo devolve a primeira resposta. O limite de frequência por IP da API continua valendo.
+- Aplicados os scripts 24 e 25 no banco configurado. As sete respostas que já existiam permaneceram sem vinculação a navegador. Em outro ambiente, aplicar o 24 e rodar o validador 25 antes de atualizar a aplicação.
+- Teste integrado confirmou rejeição sem cookie, uma única resposta para dois envios simultâneos, manutenção da escolha após recarga e possibilidade de responder a outro artigo. Os dois registros temporários do teste foram retirados, com total de sete antes e depois. Lint, build web, oito testes existentes e build .NET passaram.
+
 ## Melhorias editoriais em 25/11/2026
 
 - O editor avisa sobre mudanças pendentes antes de trocar de artigo, criar um rascunho ou voltar ao portal. Ao fechar ou atualizar a página, o navegador exibe seu aviso padrão. As ações de mídia que recarregam o artigo exigem salvar o conteúdo pendente primeiro.

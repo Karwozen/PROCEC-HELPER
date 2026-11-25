@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using CentralAjuda.Api.Data;
 using CentralAjuda.Api.Infrastructure;
@@ -9,6 +10,7 @@ using Microsoft.AspNetCore.Http.Features;
 
 const long MaxImageBytes = 5L * 1024 * 1024;
 const long MaxUploadRequestBytes = 6L * 1024 * 1024;
+const string FeedbackCookie = "copi_feedback";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -171,9 +173,37 @@ publico.MapGet("/midias/{midiaId:int}/conteudo", async (
     return Results.File(midia.Conteudo, midia.MimeType, enableRangeProcessing: false);
 });
 
+publico.MapGet("/artigos/{slug}/feedback", async (
+    string slug,
+    HttpContext context,
+    PublicoRepository repository,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(slug) || slug.Length > 220)
+        return Results.BadRequest(new { mensagem = "Slug invalido." });
+
+    context.Response.Headers.CacheControl = "private, no-store";
+    if (!Guid.TryParseExact(context.Request.Cookies[FeedbackCookie], "N", out var navegador))
+    {
+        context.Response.Cookies.Append(FeedbackCookie, Guid.NewGuid().ToString("N"), new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = context.Request.IsHttps || !app.Environment.IsDevelopment(),
+            SameSite = SameSiteMode.Lax,
+            MaxAge = TimeSpan.FromDays(365),
+            Path = "/api/publico/artigos"
+        });
+        return Results.Ok(new { resolvido = (bool?)null });
+    }
+
+    var resolvido = await repository.ConsultarFeedbackAsync(slug, SHA256.HashData(navegador.ToByteArray()), ct);
+    return Results.Ok(new { resolvido });
+});
+
 publico.MapPost("/artigos/{slug}/feedback", async (
     string slug,
     FeedbackRequest request,
+    HttpContext context,
     PublicoRepository repository,
     CancellationToken ct) =>
 {
@@ -181,6 +211,10 @@ publico.MapPost("/artigos/{slug}/feedback", async (
     {
         return Results.BadRequest(new { mensagem = "Slug invalido." });
     }
+
+    context.Response.Headers.CacheControl = "private, no-store";
+    if (!Guid.TryParseExact(context.Request.Cookies[FeedbackCookie], "N", out var navegador))
+        return Results.BadRequest(new { mensagem = "Permita os cookies deste site e recarregue a página para responder." });
 
     var dispositivo = NormalizarDispositivo(request.Dispositivo);
     if (request.Dispositivo is not null && dispositivo is null)
@@ -191,14 +225,19 @@ publico.MapPost("/artigos/{slug}/feedback", async (
         });
     }
 
-    var feedbackId = await repository.RegistrarFeedbackAsync(
+    var feedback = await repository.RegistrarFeedbackAsync(
         slug,
         request.Resolvido,
+        SHA256.HashData(navegador.ToByteArray()),
         "PORTAL",
         dispositivo,
         ct);
 
-    return Results.Created($"/api/publico/feedbacks/{feedbackId}", new { feedbackId });
+    if (feedback is null) return Results.NotFound();
+    var resultado = new { feedback.FeedbackId, feedback.Resolvido };
+    return feedback.Criado
+        ? Results.Created($"/api/publico/artigos/{Uri.EscapeDataString(slug)}/feedback", resultado)
+        : Results.Ok(resultado);
 })
 .RequireRateLimiting("Feedback");
 

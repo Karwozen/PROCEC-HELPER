@@ -293,8 +293,10 @@ export const api = {
     return request<PagedResult<ArtigoResumoApi>>(`/api/publico/artigos?${query}`);
   },
   obterArtigo: (slug: string) => request<ArtigoDetalheApi>(`/api/publico/artigos/${encodeURIComponent(slug)}`),
+  consultarFeedback: (slug: string, signal: AbortSignal) =>
+    request<{ resolvido: boolean | null }>(`/api/publico/artigos/${encodeURIComponent(slug)}/feedback`, { signal }),
   registrarFeedback: (slug: string, resolvido: boolean, dispositivo: string) =>
-    request<{ feedbackId: number }>(`/api/publico/artigos/${encodeURIComponent(slug)}/feedback`, {
+    request<{ feedbackId: number; resolvido: boolean }>(`/api/publico/artigos/${encodeURIComponent(slug)}/feedback`, {
       method: 'POST',
       body: JSON.stringify({ resolvido, dispositivo }),
     }),

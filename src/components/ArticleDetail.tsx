@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   ArrowLeft, 
   ArrowRight,
@@ -26,10 +26,11 @@ import {
 } from 'lucide-react';
 import { Artigo, Sistema } from '../types';
 import { getFontesForArtigo, getArtigosRelacionados, getVideoTutorialForArtigo } from '../utils/search';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 import { ArticleContentSection } from './ArticleContentSection';
 
 interface ArticleDetailProps {
+  key?: React.Key;
   artigo: Artigo;
   allArtigos: Artigo[];
   onBack: () => void;
@@ -57,6 +58,11 @@ export function ArticleDetail({
   const [currentStep, setCurrentStep] = useState(0);
   const [showAllSteps, setShowAllSteps] = useState(false);
   const [feedback, setFeedback] = useState<'sim' | 'nao' | null>(null);
+  const [feedbackRead, setFeedbackRead] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [feedbackRetry, setFeedbackRetry] = useState(0);
+  const [feedbackSending, setFeedbackSending] = useState(false);
+  const [feedbackError, setFeedbackError] = useState('');
+  const feedbackInFlight = useRef(false);
   const [copyStatus, setCopyStatus] = useState<'success' | 'error' | null>(null);
 
   useEffect(() => {
@@ -82,10 +88,23 @@ export function ArticleDetail({
   useEffect(() => {
     setCurrentStep(0);
     setShowAllSteps(false);
-    setFeedback(null);
     setCopyStatus(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [artigo.id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.consultarFeedback(artigo.slug, controller.signal)
+      .then(({ resolvido }) => {
+        if (controller.signal.aborted) return;
+        setFeedback(resolvido === null ? null : resolvido ? 'sim' : 'nao');
+        setFeedbackRead('ready');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFeedbackRead('error');
+      });
+    return () => controller.abort();
+  }, [artigo.slug, feedbackRetry]);
 
   const fontesResolvidas = getFontesForArtigo(artigo);
   const videoTutorial = getVideoTutorialForArtigo(artigo);
@@ -96,11 +115,28 @@ export function ArticleDetail({
   const updatedAt = parseArticleDate(artigo.atualizado_em);
   const reviewedAt = parseArticleDate(artigo.revisado_em);
 
-  const enviarFeedback = (resolvido: boolean) => {
-    setFeedback(resolvido ? 'sim' : 'nao');
+  const enviarFeedback = async (resolvido: boolean) => {
+    if (feedbackRead !== 'ready' || feedback !== null || feedbackInFlight.current) return;
+    feedbackInFlight.current = true;
+    setFeedbackSending(true);
+    setFeedbackError('');
     const largura = window.innerWidth;
     const dispositivo = largura < 768 ? 'MOBILE' : largura < 1024 ? 'TABLET' : 'DESKTOP';
-    void api.registrarFeedback(artigo.slug, resolvido, dispositivo).catch(() => undefined);
+    try {
+      const resposta = await api.registrarFeedback(artigo.slug, resolvido, dispositivo);
+      setFeedback(resposta.resolvido ? 'sim' : 'nao');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        setFeedbackError('Muitas tentativas em pouco tempo. Aguarde um minuto e tente novamente.');
+      } else if (error instanceof ApiError && error.status === 400) {
+        setFeedbackError(error.message);
+      } else {
+        setFeedbackError('Não foi possível registrar sua resposta. Tente novamente.');
+      }
+    } finally {
+      feedbackInFlight.current = false;
+      setFeedbackSending(false);
+    }
   };
 
   const handleCopyLink = async () => {
@@ -591,12 +627,23 @@ export function ArticleDetail({
           Esta orientação resolveu seu problema?
         </h2>
 
-        {feedback === null && (
-          <div className="flex items-center justify-center gap-3 pt-1">
+        {feedbackRead === 'loading' && <p role="status" className="text-sm text-slate-600">Consultando resposta…</p>}
+        {feedbackRead === 'error' && (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-slate-700">Não foi possível consultar sua resposta.</p>
+            <button type="button" className="rounded-lg border px-3 py-2 text-sm font-semibold" onClick={() => {
+              setFeedbackRead('loading');
+              setFeedbackRetry((attempt) => attempt + 1);
+            }}>Tentar novamente</button>
+          </div>
+        )}
+        {feedbackRead === 'ready' && feedback === null && (
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               type="button"
-              onClick={() => enviarFeedback(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              disabled={feedbackSending}
+              onClick={() => void enviarFeedback(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
             >
               <ThumbsUp className="w-4 h-4 text-emerald-600" />
               <span>Sim, resolveu</span>
@@ -604,14 +651,18 @@ export function ArticleDetail({
 
             <button
               type="button"
-              onClick={() => enviarFeedback(false)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500"
+              disabled={feedbackSending}
+              onClick={() => void enviarFeedback(false)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-60"
             >
               <ThumbsDown className="w-4 h-4 text-rose-600" />
               <span>Não, preciso de ajuda</span>
             </button>
           </div>
         )}
+        {feedbackSending && <p role="status" className="text-sm text-slate-600">Registrando resposta…</p>}
+        {feedbackError && <p role="alert" className="text-sm text-rose-800">{feedbackError}</p>}
+        {feedback !== null && <p role="status" className="text-sm font-semibold text-slate-700">Sua resposta já foi registrada neste navegador.</p>}
 
         {/* FEEDBACK: SIM */}
         {feedback === 'sim' && (

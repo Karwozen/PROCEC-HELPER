@@ -104,6 +104,8 @@ public sealed record PagedResult<T>(
 
 public sealed record FeedbackRequest(bool Resolvido, string? Dispositivo);
 
+public sealed record FeedbackRegistradoDto(long FeedbackId, bool Resolvido, bool Criado);
+
 public sealed record ConteudoMidiaDto(
     string NomeOriginal,
     string MimeType,
