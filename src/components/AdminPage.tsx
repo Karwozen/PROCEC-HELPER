@@ -1,17 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, Eye, FilePlus2,
   Loader2, LogOut, Plus, RefreshCw, Save, Search, Send, Trash2, Upload,
-  Files, Image as ImageIcon, ShieldCheck, BookOpen, ChevronRight, PencilLine,
+  Files, Image as ImageIcon, ShieldCheck, BookOpen, ChevronRight, PencilLine, MessageSquare,
 } from 'lucide-react';
 import {
   AdminArtigoDetalhe, AdminArtigoResumo, AdminSessao, ArtigoStatus, CategoriaApi,
-  LinkInput, PassoInput, SalvarArtigoInput, SecaoInput, SistemaApi, api,
+  LinkInput, PassoInput, ResumoEditorial, SalvarArtigoInput, SecaoInput, SistemaApi, api,
   urlConteudoMidiaAdmin,
 } from '../api';
 import { AdminArticlePreview } from './AdminArticlePreview';
 import { CrystalBrand } from './CrystalVisuals';
 import { ArticleContentEditor } from './ArticleContentEditor';
+import { AdminPendingDialog } from './AdminPendingDialog';
+import { AdminFeedbackPanel } from './AdminFeedbackPanel';
 import { initialContentLayout, serializeOrderedContent, type ContentBlockId } from '../utils/contentOrder';
 
 interface EditorState {
@@ -35,7 +37,12 @@ interface EditorState {
 }
 
 const fieldClass = 'crystal-field w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
-const labelClass = 'mb-1 block text-xs font-bold text-slate-700';
+const labelClass = 'mb-1 block text-sm font-semibold text-slate-700';
+const pageSize = 15;
+const initialFilters = { busca: '', status: '', sistemaId: '', pagina: 1 };
+const emptyMedia = { tipo: 'VIDEO', url: '', textoAlternativo: '', legenda: '', duracaoSegundos: '', ordem: 1 };
+const emptyImage = { arquivo: null as File | null, textoAlternativo: '', legenda: '', ordem: 1 };
+type EditorDestination = number | 'new' | 'exit';
 
 function fromDetail(detail: AdminArtigoDetalhe): EditorState {
   return {
@@ -133,51 +140,103 @@ function validateEditor(editor: EditorState) {
   return errors;
 }
 
-export function AdminPage({ onExit }: { onExit: () => void }) {
+export function AdminPage({ onExit, confirmHistoryExit }: {
+  onExit: () => void;
+  confirmHistoryExit: React.RefObject<(() => boolean) | null>;
+}) {
   const [session, setSession] = useState<AdminSessao | null>(null);
   const [articles, setArticles] = useState<AdminArtigoResumo[]>([]);
-  const [overviewArticles, setOverviewArticles] = useState<AdminArtigoResumo[]>([]);
+  const [total, setTotal] = useState(0);
+  const [filters, setFilters] = useState(initialFilters);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const listRequest = useRef(0);
+  const [overview, setOverview] = useState<ResumoEditorial | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState('');
   const [systems, setSystems] = useState<SistemaApi[]>([]);
   const [categories, setCategories] = useState<CategoriaApi[]>([]);
   const [detail, setDetail] = useState<AdminArtigoDetalhe | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [tab, setTab] = useState<'dados' | 'conteudo' | 'midias'>('dados');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
-  const hasPendingChanges = useMemo(() => Boolean(editor && detail &&
-    JSON.stringify(editor) !== JSON.stringify(fromDetail(detail))), [editor, detail]);
-  const [mediaForm, setMediaForm] = useState({ tipo: 'VIDEO', url: '', textoAlternativo: '', legenda: '', duracaoSegundos: '', ordem: 1 });
-  const [imageForm, setImageForm] = useState<{ arquivo: File | null; textoAlternativo: string; legenda: string; ordem: number }>({
-    arquivo: null, textoAlternativo: '', legenda: '', ordem: 1,
-  });
+  const [baseline, setBaseline] = useState<EditorState | null>(null);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [destination, setDestination] = useState<EditorDestination | null>(null);
+  const hasPendingChanges = useMemo(() => Boolean(editor &&
+    JSON.stringify(editor) !== JSON.stringify(baseline)), [editor, baseline]);
+  const [mediaForm, setMediaForm] = useState(emptyMedia);
+  const [imageForm, setImageForm] = useState(emptyImage);
+  const mediaPending = Boolean(mediaForm.url || mediaForm.textoAlternativo || mediaForm.legenda ||
+    mediaForm.duracaoSegundos || imageForm.arquivo || imageForm.textoAlternativo || imageForm.legenda);
+  const pending = hasPendingChanges || mediaPending;
 
-  const loadList = useCallback(async (query = search, status = statusFilter) => {
-    const [result, overview] = await Promise.all([
-      api.listarArtigosAdmin({ busca: query || undefined, status: status || undefined, pagina: 1, tamanhoPagina: 100 }),
-      query || status ? api.listarArtigosAdmin({ pagina: 1, tamanhoPagina: 100 }) : Promise.resolve(null),
-    ]);
-    setArticles(result.itens);
-    setOverviewArticles((overview ?? result).itens);
-  }, [search, statusFilter]);
+  useEffect(() => {
+    if (!pending && !saving) return;
+    const message = saving ? 'Aguarde o fim da operação antes de sair.' : 'Há alterações não salvas. Descartar e sair do editor?';
+    confirmHistoryExit.current = () => !saving && window.confirm(message);
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      confirmHistoryExit.current = null;
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
+  }, [confirmHistoryExit, pending, saving]);
+
+  const loadList = useCallback(async (next = initialFilters) => {
+    const currentRequest = ++listRequest.current;
+    setListLoading(true);
+    setListError('');
+    try {
+      let result = await api.listarArtigosAdmin({ ...next, tamanhoPagina: pageSize });
+      // The current SQL procedure returns no total for an out-of-range page.
+      if (next.pagina > 1 && !result.itens.length && currentRequest === listRequest.current) {
+        next = { ...next, pagina: 1 };
+        result = await api.listarArtigosAdmin({ ...next, tamanhoPagina: pageSize });
+      }
+      if (currentRequest !== listRequest.current) return;
+      setArticles(result.itens);
+      setTotal(result.total);
+      setFilters(next);
+    } catch (error) {
+      if (currentRequest === listRequest.current) setListError(messageFrom(error));
+    } finally {
+      if (currentRequest === listRequest.current) setListLoading(false);
+    }
+  }, []);
+
+  const loadOverview = useCallback(async () => {
+    setOverviewLoading(true);
+    setOverviewError('');
+    try {
+      setOverview(await api.resumoEditorial());
+    } catch {
+      setOverviewError('Não foi possível carregar os contadores e o feedback. Tente atualizar.');
+    } finally {
+      setOverviewLoading(false);
+    }
+  }, []);
 
   const bootstrap = useCallback(async () => {
     setLoading(true); setNotice(null);
     try {
-      const [currentSession, currentSystems, currentCategories, list] = await Promise.all([
-        api.sessaoAdmin(), api.listarSistemas(), api.listarCategorias(),
-        api.listarArtigosAdmin({ pagina: 1, tamanhoPagina: 100 }),
+      const [currentSession, currentSystems, currentCategories] = await Promise.all([
+        api.sessaoAdmin(), api.listarSistemas(), api.listarCategorias(), loadList(), loadOverview(),
       ]);
-      setSession(currentSession); setSystems(currentSystems); setCategories(currentCategories); setArticles(list.itens); setOverviewArticles(list.itens);
+      setSession(currentSession); setSystems(currentSystems); setCategories(currentCategories);
     } catch (error) {
       setNotice({ type: 'error', text: messageFrom(error) });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadList, loadOverview]);
 
   useEffect(() => { void bootstrap(); }, [bootstrap]);
 
@@ -188,20 +247,46 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
     }
   }, [editorId]);
 
-  const selectArticle = async (id: number) => {
+  const selectArticle = async (id: number, switchArticle = false, scroll = false) => {
     setLoading(true); setNotice(null);
     try {
       const current = await api.obterArtigoAdmin(id);
-      setDetail(current); setEditor(fromDetail(current)); setTab('dados');
+      const loaded = fromDetail(current);
+      setDetail(current); setEditor(loaded); setBaseline(loaded);
+      if (switchArticle) {
+        setTab('dados'); setSavedAt(null); setMediaForm(emptyMedia); setImageForm(emptyImage);
+      }
+      if (scroll) document.getElementById('admin-editor')?.scrollIntoView({ block: 'start' });
+      return true;
     } catch (error) {
       setNotice({ type: 'error', text: messageFrom(error) });
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
-  const beginNew = () => {
-    setDetail(null); setEditor(newEditor(systems, categories)); setTab('dados'); setNotice(null);
+  const openDestination = (next: EditorDestination) => {
+    if (next === 'exit') {
+      confirmHistoryExit.current = null;
+      onExit();
+    } else if (next === 'new') {
+      const draft = newEditor(systems, categories);
+      setDetail(null); setEditor(draft); setBaseline(draft); setTab('dados'); setNotice(null);
+      setSavedAt(null); setMediaForm(emptyMedia); setImageForm(emptyImage);
+    } else {
+      void selectArticle(next, true, true);
+    }
+  };
+
+  const requestDestination = (next: EditorDestination) => {
+    if (saving || loading) return;
+    if (typeof next === 'number' && next === editor?.artigoId) {
+      document.getElementById('admin-editor')?.scrollIntoView({ block: 'start' });
+      return;
+    }
+    if (pending) setDestination(next);
+    else openDestination(next);
   };
 
   const updateEditor = <K extends keyof EditorState>(key: K, value: EditorState[K]) => {
@@ -209,15 +294,15 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
   };
 
   const saveAll = async () => {
-    if (!editor) return;
+    if (!editor || saving || loading) return false;
     if (editor.status !== 'RASCUNHO') {
       setNotice({ type: 'error', text: 'Devolva o artigo para rascunho antes de editar ou salvar o conteúdo.' });
-      return;
+      return false;
     }
     const errors = validateEditor(editor);
     if (errors.length) {
       setNotice({ type: 'error', text: errors[0] });
-      return;
+      return false;
     }
     setSaving(true); setNotice(null);
     try {
@@ -233,27 +318,37 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
       const savedHeader = editor.artigoId
         ? await api.salvarArtigo(editor.artigoId, header)
         : await api.criarArtigo(header);
-      await api.salvarConteudo(
+      // Keep the id and version from the first write even if saving the content fails.
+      setEditor({ ...editor, artigoId: savedHeader.artigoId, versaoLinha: savedHeader.versaoLinha });
+      const savedContent = await api.salvarConteudo(
         savedHeader.artigoId,
         content.secoes,
         content.passos,
         content.links,
         savedHeader.versaoLinha,
       );
-      await loadList('', statusFilter);
-      await selectArticle(savedHeader.artigoId);
-      setNotice({ type: 'ok', text: 'Artigo e conteúdo salvos no SQL Server com sucesso.' });
+      const savedEditor = { ...editor, artigoId: savedHeader.artigoId, versaoLinha: savedContent.versaoLinha };
+      setEditor(savedEditor);
+      setBaseline(savedEditor);
+      setSavedAt(new Date());
+      const [reloaded] = await Promise.all([
+        selectArticle(savedHeader.artigoId), loadList(filters), loadOverview(),
+      ]);
+      if (reloaded) setNotice({ type: 'ok', text: 'Artigo e conteúdo salvos no SQL Server.' });
+      else setNotice({ type: 'error', text: 'O artigo foi salvo, mas não foi possível recarregar seus dados.' });
+      return true;
     } catch (error) {
       setNotice({ type: 'error', text: messageFrom(error) });
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
   const changeStatus = async (status: ArtigoStatus) => {
-    if (!editor?.artigoId || !editor.versaoLinha) return;
-    if (hasPendingChanges) {
-      setNotice({ type: 'error', text: 'Há alterações não salvas. Use Salvar tudo antes de alterar o status do artigo.' });
+    if (!editor?.artigoId || !editor.versaoLinha || saving || loading) return;
+    if (pending) {
+      setNotice({ type: 'error', text: 'Salve o artigo e conclua o envio de mídia pendente antes de alterar o status.' });
       return;
     }
     if ((status === 'EM_REVISAO' || status === 'PUBLICADO') && validateEditor(editor).length) {
@@ -264,7 +359,11 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
     setSaving(true); setNotice(null);
     try {
       await api.alterarStatus(editor.artigoId, status, editor.versaoLinha);
-      await loadList('', statusFilter); await selectArticle(editor.artigoId);
+      const [reloaded] = await Promise.all([selectArticle(editor.artigoId), loadList(filters), loadOverview()]);
+      if (!reloaded) {
+        setNotice({ type: 'error', text: 'O status foi alterado, mas não foi possível recarregar o artigo.' });
+        return;
+      }
       const text = status === 'ARQUIVADO'
         ? 'Artigo arquivado. O histórico foi preservado.'
         : status === 'EM_REVISAO'
@@ -278,7 +377,16 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
     }
   };
 
+  const canChangeMedia = () => {
+    if (hasPendingChanges) {
+      setNotice({ type: 'error', text: 'Use Salvar tudo antes de alterar as mídias do artigo.' });
+      return false;
+    }
+    return !saving && !loading;
+  };
+
   const addMedia = async () => {
+    if (!canChangeMedia()) return;
     if (!editor?.artigoId) { setNotice({ type: 'error', text: 'Salve o artigo antes de adicionar mídia.' }); return; }
     if (editor.status !== 'RASCUNHO') { setNotice({ type: 'error', text: 'Devolva o artigo para rascunho antes de alterar mídias.' }); return; }
     if (!mediaForm.url.startsWith('https://')) { setNotice({ type: 'error', text: 'A URL da mídia deve começar com https://.' }); return; }
@@ -300,6 +408,7 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
   };
 
   const uploadImage = async () => {
+    if (!canChangeMedia()) return;
     if (!editor?.artigoId) { setNotice({ type: 'error', text: 'Salve o artigo antes de enviar uma imagem.' }); return; }
     if (editor.status !== 'RASCUNHO') { setNotice({ type: 'error', text: 'Devolva o artigo para rascunho antes de alterar mídias.' }); return; }
     if (!imageForm.arquivo) { setNotice({ type: 'error', text: 'Selecione uma imagem JPG, PNG ou WebP.' }); return; }
@@ -325,6 +434,7 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
   };
 
   const deleteMedia = async (id: number, version: string) => {
+    if (!canChangeMedia()) return;
     if (!editor?.artigoId) return;
     if (editor.status !== 'RASCUNHO') { setNotice({ type: 'error', text: 'Devolva o artigo para rascunho antes de alterar mídias.' }); return; }
     if (!window.confirm('Remover esta mídia do artigo?')) return;
@@ -339,9 +449,9 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
     }
   };
 
-  const overviewCount = useMemo(() => overviewArticles.reduce<Record<string, number>>((acc, item) => {
-    acc[item.status] = (acc[item.status] ?? 0) + 1; return acc;
-  }, {}), [overviewArticles]);
+  const overviewCount: ResumoEditorial['contagens'] | undefined = overview?.contagens;
+  const totalOverview = overviewCount && Object.values(overviewCount).reduce((sum, count) => sum + count, 0);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   const validationErrors = useMemo(() => editor ? validateEditor(editor) : [], [editor]);
   const isEditable = editor?.status === 'RASCUNHO';
@@ -371,49 +481,83 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
     <div className="crystal-admin text-slate-900">
       <a href="#admin-workspace" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-white focus:p-3">Pular para a gestão de artigos</a>
       <aside className="crystal-admin-sidebar" aria-label="Navegação administrativa">
-        <button type="button" onClick={onExit} className="crystal-admin-brand" aria-label="Voltar ao portal"><CrystalBrand compact /><span>Central de Ajuda<small>COPI · Administração</small></span></button>
+        <button type="button" onClick={() => requestDestination('exit')} className="crystal-admin-brand" aria-label="Voltar ao portal"><CrystalBrand compact /><span>Central de Ajuda<small>COPI · Administração</small></span></button>
         <span className="crystal-sidebar-caption">ÁREA DE TRABALHO</span>
         <nav aria-label="Áreas da administração">
           <a href="#admin-list" onClick={() => setTab('dados')} className="crystal-sidebar-link" aria-current={tab !== 'midias' ? 'page' : undefined}><Files size={18} aria-hidden="true" />Artigos<ChevronRight size={14} aria-hidden="true" /></a>
           <button type="button" onClick={() => setTab('midias')} disabled={!editor} className="crystal-sidebar-link" aria-pressed={tab === 'midias'} title={!editor ? 'Selecione um artigo para acessar as mídias' : undefined}><ImageIcon size={18} aria-hidden="true" />Mídias do artigo</button>
-          <button type="button" onClick={onExit} className="crystal-sidebar-link"><ExternalLink size={18} aria-hidden="true" />Ver portal público</button>
+          <a href="#admin-feedback" className="crystal-sidebar-link"><MessageSquare size={18} aria-hidden="true" />Feedback</a>
+          <button type="button" onClick={() => requestDestination('exit')} className="crystal-sidebar-link"><ExternalLink size={18} aria-hidden="true" />Ver portal público</button>
         </nav>
         <div className="crystal-sidebar-note"><ShieldCheck size={23} aria-hidden="true" /><strong>Conteúdo com cuidado</strong><p>Revise, publique e mantenha as orientações sempre claras.</p></div>
-        <div className="crystal-admin-session"><span><ShieldCheck size={15} aria-hidden="true" />Sessão institucional</span><strong>{session.perfil}</strong><button type="button" onClick={onExit}><ArrowLeft size={15} aria-hidden="true" />Voltar ao portal</button></div>
+        <div className="crystal-admin-session"><span><ShieldCheck size={15} aria-hidden="true" />Sessão institucional</span><strong>{session.perfil}</strong><button type="button" onClick={() => requestDestination('exit')}><ArrowLeft size={15} aria-hidden="true" />Voltar ao portal</button></div>
       </aside>
       <div className="crystal-admin-workspace" id="admin-workspace">
-        <header className="crystal-admin-heading crystal-enter"><div><p className="crystal-overline">CENTRAL DE AJUDA / ARTIGOS</p><h1>Gestão de artigos</h1><p>Crie, revise e publique orientações para quem precisa.</p></div><button type="button" onClick={beginNew} className="crystal-button" disabled={saving}><Plus size={17} aria-hidden="true" />Novo artigo</button></header>
-        <div className="crystal-metrics crystal-enter" aria-label="Resumo dos artigos carregados">
-          <div className="crystal-panel"><span className="crystal-icon crystal-icon-blue"><Files aria-hidden="true" /></span><div><span>Artigos carregados</span><strong>{overviewArticles.length}</strong></div></div>
-          <div className="crystal-panel"><span className="crystal-icon crystal-icon-blue"><PencilLine aria-hidden="true" /></span><div><span>Rascunhos</span><strong>{overviewCount.RASCUNHO ?? 0}</strong></div></div>
-          <div className="crystal-panel"><span className="crystal-icon crystal-icon-mint"><CheckCircle2 aria-hidden="true" /></span><div><span>Publicados</span><strong>{overviewCount.PUBLICADO ?? 0}</strong></div></div>
+        <header className="crystal-admin-heading crystal-enter"><div><p className="crystal-overline">CENTRAL DE AJUDA / ARTIGOS</p><h1>Gestão de artigos</h1><p>Crie, revise e publique orientações para quem precisa.</p></div><button type="button" onClick={() => requestDestination('new')} className="crystal-button" disabled={saving}><Plus size={17} aria-hidden="true" />Novo artigo</button></header>
+        <div className="crystal-metrics crystal-enter" aria-label="Resumo de todos os artigos">
+          <div className="crystal-panel"><span className="crystal-icon crystal-icon-blue"><Files aria-hidden="true" /></span><div><span>Total de artigos</span><strong>{totalOverview ?? '—'}</strong></div></div>
+          <div className="crystal-panel"><span className="crystal-icon crystal-icon-blue"><PencilLine aria-hidden="true" /></span><div><span>Rascunhos</span><strong>{overviewCount ? overviewCount.RASCUNHO ?? 0 : '—'}</strong></div></div>
+          <button type="button" className="crystal-panel" disabled={listLoading || saving}
+            aria-pressed={filters.status === 'EM_REVISAO'}
+            onClick={() => {
+              setSearch('');
+              void loadList({ ...initialFilters, status: filters.status === 'EM_REVISAO' ? '' : 'EM_REVISAO' });
+              document.getElementById('admin-list')?.scrollIntoView({ block: 'start' });
+            }}>
+            <span className="crystal-icon crystal-icon-blue"><Eye aria-hidden="true" /></span>
+            <div><span>Em revisão</span><strong>{overviewCount ? overviewCount.EM_REVISAO ?? 0 : '—'}</strong></div>
+          </button>
+          <div className="crystal-panel"><span className="crystal-icon crystal-icon-mint"><CheckCircle2 aria-hidden="true" /></span><div><span>Publicados</span><strong>{overviewCount ? overviewCount.PUBLICADO ?? 0 : '—'}</strong></div></div>
         </div>
 
       {notice && <div role={notice.type === 'error' ? 'alert' : 'status'} className={`my-4 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${notice.type === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>{notice.type === 'ok' ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}<span>{notice.text}</span></div>}
 
       <main className="crystal-admin-grid" aria-busy={loading}>
-        <aside id="admin-list" aria-label="Lista de artigos" className="crystal-article-list crystal-panel">
+        <aside id="admin-list" aria-label="Lista de artigos" aria-busy={listLoading} className="crystal-article-list crystal-panel">
           <div className="border-b p-4">
-            <div className="flex items-center justify-between"><div><h2 className="font-extrabold">Seus artigos</h2><p className="text-xs text-slate-500" role="status">{articles.length} {articles.length === 1 ? 'resultado' : 'resultados'} nesta lista</p></div><span className="rounded-lg bg-blue-50 p-2 text-blue-600"><Files size={17} aria-hidden="true" /></span></div>
-            <div className="mt-3 flex gap-2"><div className="relative flex-1"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void loadList(); }} placeholder="Buscar artigo…" aria-label="Buscar artigo" className="w-full rounded-lg border py-2 pl-8 pr-2 text-xs" /></div><button type="button" onClick={() => void loadList()} className="rounded-lg border p-2" title="Pesquisar" aria-label="Pesquisar artigos"><RefreshCw className="h-4 w-4" /></button></div>
-            <select aria-label="Filtrar por status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); void loadList(search, event.target.value); }} className="mt-2 w-full rounded-lg border px-2 py-2 text-xs"><option value="">Todos os status</option><option value="RASCUNHO">Rascunhos</option><option value="EM_REVISAO">Em revisão</option><option value="PUBLICADO">Publicados</option><option value="ARQUIVADO">Arquivados</option></select>
+            <h2 className="font-extrabold">Seus artigos</h2>
+            <p className="text-sm text-slate-600" role="status">
+              {listLoading ? 'Carregando artigos…' : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
+            </p>
+            <form className="mt-3 flex gap-2" onSubmit={(event) => {
+              event.preventDefault();
+              if (!saving) void loadList({ ...filters, busca: search.trim(), pagina: 1 });
+            }}>
+              <input value={search} onChange={(event) => setSearch(event.target.value)} maxLength={400} placeholder="Buscar artigo…" aria-label="Buscar artigo" className={fieldClass} />
+              <button type="submit" disabled={saving} className="rounded-lg border p-2" aria-label="Pesquisar artigos"><Search className="h-4 w-4" aria-hidden="true" /></button>
+            </form>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <select aria-label="Filtrar por status" value={filters.status} disabled={listLoading || saving}
+                onChange={(event) => void loadList({ ...filters, status: event.target.value, pagina: 1 })} className={fieldClass}>
+                <option value="">Todos os status</option><option value="RASCUNHO">Rascunhos</option><option value="EM_REVISAO">Em revisão</option><option value="PUBLICADO">Publicados</option><option value="ARQUIVADO">Arquivados</option>
+              </select>
+              <select aria-label="Filtrar por sistema" value={filters.sistemaId} disabled={listLoading || saving}
+                onChange={(event) => void loadList({ ...filters, sistemaId: event.target.value, pagina: 1 })} className={fieldClass}>
+                <option value="">Todos os sistemas</option>
+                {systems.map((item) => <option key={item.sistemaId} value={item.sistemaId}>{item.nome}</option>)}
+              </select>
+            </div>
+            {listError && <p role="alert" className="mt-2 text-sm text-rose-800">{listError}</p>}
           </div>
           <div className="crystal-list-scroll">
-            {articles.map((item) => <button type="button" key={item.artigoId} disabled={saving || loading} aria-pressed={editor?.artigoId === item.artigoId} onClick={() => void selectArticle(item.artigoId)} className={`crystal-article-row ${editor?.artigoId === item.artigoId ? 'is-selected' : ''}`}><span className="crystal-row-icon"><BookOpen size={17} aria-hidden="true" /></span><span className="min-w-0 flex-1"><strong className="line-clamp-2 text-sm">{item.titulo}</strong><span className="mt-1 block text-[11px] text-slate-500">{item.sistemaNome} · {new Date(item.atualizadoEm).toLocaleDateString('pt-BR')}</span><span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${statusClass(item.status)}`}>{statusLabel[item.status]}</span></span><ChevronRight size={14} className="shrink-0 text-blue-400" aria-hidden="true" /></button>)}
-            {!articles.length && <div className="p-6 text-center text-sm text-slate-500"><Search className="mx-auto mb-3 text-blue-400" aria-hidden="true" /><strong className="block text-slate-800">Nenhum artigo encontrado</strong><p className="mt-2">Tente outro termo ou selecione todos os status.</p></div>}
+            {articles.map((item) => <button type="button" key={item.artigoId} disabled={saving || loading} aria-pressed={editor?.artigoId === item.artigoId} onClick={() => requestDestination(item.artigoId)} className={`crystal-article-row ${editor?.artigoId === item.artigoId ? 'is-selected' : ''}`}><span className="crystal-row-icon"><BookOpen size={17} aria-hidden="true" /></span><span className="min-w-0 flex-1"><strong className="line-clamp-2 text-sm">{item.titulo}</strong><span className="mt-1 block text-xs text-slate-600">{item.sistemaNome} · {new Date(item.atualizadoEm).toLocaleDateString('pt-BR')}</span><span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${statusClass(item.status)}`}>{statusLabel[item.status]}</span></span><ChevronRight size={14} className="shrink-0 text-blue-400" aria-hidden="true" /></button>)}
+            {!articles.length && !listLoading && !listError && <div className="p-6 text-center text-sm text-slate-600"><strong>Nenhum artigo encontrado</strong><p className="mt-2">Tente outro termo ou ajuste os filtros.</p></div>}
           </div>
+          {pageCount > 1 && <nav aria-label="Paginação dos artigos" className="flex flex-wrap items-center justify-between gap-2 border-t p-3 text-sm">
+            <button type="button" disabled={filters.pagina <= 1 || listLoading || saving} onClick={() => void loadList({ ...filters, pagina: filters.pagina - 1 })} className="rounded-lg border px-2 py-1 disabled:opacity-50">Anterior</button>
+            <span role="status">Página {filters.pagina} de {pageCount}</span>
+            <button type="button" disabled={filters.pagina >= pageCount || listLoading || saving} onClick={() => void loadList({ ...filters, pagina: filters.pagina + 1 })} className="rounded-lg border px-2 py-1 disabled:opacity-50">Próxima</button>
+          </nav>}
         </aside>
 
         <section id="admin-editor" className="crystal-editor min-w-0" aria-label="Editor de artigo">
           {!editor ? (
-            <div className="crystal-panel crystal-editor-empty"><span className="crystal-icon crystal-icon-blue"><PencilLine aria-hidden="true" /></span><p className="crystal-overline mt-6">ESPAÇO DE EDIÇÃO</p><h2>Uma boa orientação<br />começa por aqui.</h2><p>Selecione um artigo na lista para revisar seu conteúdo ou crie uma nova orientação.</p><button type="button" onClick={beginNew} className="crystal-button mt-5"><Plus size={16} aria-hidden="true" />Criar novo artigo</button></div>
+            <div className="crystal-panel crystal-editor-empty"><span className="crystal-icon crystal-icon-blue"><PencilLine aria-hidden="true" /></span><p className="crystal-overline mt-6">ESPAÇO DE EDIÇÃO</p><h2>Uma boa orientação<br />começa por aqui.</h2><p>Selecione um artigo na lista para revisar seu conteúdo ou crie uma nova orientação.</p><button type="button" onClick={() => requestDestination('new')} className="crystal-button mt-5"><Plus size={16} aria-hidden="true" />Criar novo artigo</button></div>
           ) : (
             <div className="crystal-editor-panel crystal-panel">
               <div className="flex flex-col justify-between gap-3 border-b p-4 sm:flex-row sm:items-center">
-                <div><div className="flex items-center gap-2"><h2 className="line-clamp-1 text-lg font-extrabold">{editor.artigoId ? editor.titulo : 'Novo artigo'}</h2><span className={`rounded px-2 py-0.5 text-[10px] font-bold ${statusClass(editor.status)}`}>{statusLabel[editor.status]}</span></div>{editor.artigoId > 0 && <p className="text-xs text-slate-500">ID {editor.artigoId} • versão protegida por controle de concorrência</p>}</div>
+                <div><div className="flex items-center gap-2"><h2 className="line-clamp-1 text-lg font-extrabold">{editor.artigoId ? editor.titulo : 'Novo artigo'}</h2><span className={`rounded px-2 py-0.5 text-xs font-bold ${statusClass(editor.status)}`}>{statusLabel[editor.status]}</span></div>{editor.artigoId > 0 && <p className="text-xs text-slate-500">ID {editor.artigoId} • versão protegida por controle de concorrência</p>}</div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setShowPreview(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900"><Eye className="h-4 w-4" />Pré-visualizar</button>
-                  <button type="button" disabled={saving || !isEditable} onClick={() => void saveAll()} className="crystal-button inline-flex items-center gap-1.5 rounded-lg bg-[#1769AA] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}Salvar tudo</button>
                   {editor.artigoId > 0 && editor.status === 'RASCUNHO' && <button type="button" disabled={saving || validationErrors.length > 0} onClick={() => void changeStatus('EM_REVISAO')} className="crystal-button inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40"><Send className="h-4 w-4" />Enviar para revisão</button>}
                   {editor.artigoId > 0 && editor.status === 'EM_REVISAO' && canPublish && <button type="button" disabled={saving || validationErrors.length > 0} onClick={() => void changeStatus('PUBLICADO')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Publicar</button>}
                   {editor.artigoId > 0 && editor.status !== 'RASCUNHO' && editor.status !== 'ARQUIVADO' && <button type="button" disabled={saving} onClick={() => void changeStatus('RASCUNHO')} className="rounded-lg border px-3 py-2 text-xs font-bold">Devolver para rascunho</button>}
@@ -422,7 +566,20 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
                 </div>
               </div>
 
-              {validationErrors.length > 0 && <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 sm:px-6"><div className="flex items-start gap-2 text-sm text-amber-950"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><strong>Antes de enviar para revisão, corrija:</strong><ul className="mt-1 list-disc space-y-0.5 pl-5">{validationErrors.map((error) => <li key={error}>{error}</li>)}</ul></div></div></div>}
+              <div className="crystal-editor-toolbar">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={loading || saving} onClick={() => setShowPreview(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-900"><Eye className="h-4 w-4" aria-hidden="true" />Pré-visualizar</button>
+                  <button type="button" disabled={loading || saving || !isEditable} onClick={() => void saveAll()} className="crystal-button inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" aria-hidden="true" />Salvar tudo</button>
+                </div>
+                {isEditable && <span role="status" className={pending ? 'text-sm font-semibold text-amber-900' : 'text-sm text-slate-600'}>
+                  {saving ? 'Salvando…' : pending ? 'Alterações não salvas' : savedAt
+                    ? `Salvo às ${savedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+                    : editor.artigoId ? 'Sem alterações pendentes' : 'Novo rascunho'}
+                </span>}
+                {notice?.type === 'error' && editor && <p className="w-full text-sm text-rose-800">{notice.text}</p>}
+              </div>
+
+              {validationErrors.length > 0 && <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 sm:px-6"><div className="flex items-start gap-2 text-sm text-amber-950"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><strong>Para salvar ou enviar para revisão, corrija</strong><ul className="mt-1 list-disc space-y-0.5 pl-5">{validationErrors.map((error) => <li key={error}>{error}</li>)}</ul></div></div></div>}
 
               {!isEditable && <div className="border-b border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950 sm:px-6"><strong>Conteúdo protegido.</strong> Para realizar alterações, use o botão <strong>Devolver para rascunho</strong>. A pré-visualização continua disponível.</div>}
 
@@ -461,7 +618,17 @@ export function AdminPage({ onExit }: { onExit: () => void }) {
           )}
         </section>
       </main>
+      <AdminFeedbackPanel data={overview} loading={overviewLoading} error={overviewError}
+        onRefresh={() => void loadOverview()} onArticle={requestDestination} />
       </div>
+      {destination !== null && <AdminPendingDialog busy={saving} mediaPending={mediaPending}
+        onStay={() => setDestination(null)}
+        onDiscard={() => { setDestination(null); openDestination(destination); }}
+        onSave={async () => {
+          const saved = await saveAll();
+          setDestination(null);
+          if (saved) openDestination(destination);
+        }} />}
       {showPreview && editor && <AdminArticlePreview
         artigo={editor}
         sistemaNome={selectedSystem}

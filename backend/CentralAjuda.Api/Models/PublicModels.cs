@@ -93,7 +93,8 @@ public sealed record ArtigoDetalheDto(
     IReadOnlyList<SecaoDto> Secoes,
     IReadOnlyList<PassoDto> Passos,
     IReadOnlyList<MidiaDto> Midias,
-    IReadOnlyList<LinkDto> Links);
+    IReadOnlyList<LinkDto> Links,
+    DateTime? RevisadoEm);
 
 public sealed record PagedResult<T>(
     IReadOnlyList<T> Itens,

@@ -249,6 +249,9 @@ admin.MapGet("/artigos", async (
     return Results.Ok(resultado);
 });
 
+admin.MapGet("/resumo-editorial", async (AdminRepository repository, CancellationToken ct) =>
+    Results.Ok(await repository.ObterResumoEditorialAsync(ct)));
+
 admin.MapGet("/artigos/{artigoId:int}", async (
     int artigoId,
     AdminRepository repository,

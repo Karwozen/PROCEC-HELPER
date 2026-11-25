@@ -152,6 +152,7 @@ export interface ArtigoDetalheApi {
   passos: PassoApi[];
   midias: MidiaApi[];
   links: LinkApi[];
+  revisadoEm?: string | null;
 }
 
 export interface AdminSessao {
@@ -164,6 +165,17 @@ export interface AdminSessao {
 }
 
 export type ArtigoStatus = 'RASCUNHO' | 'EM_REVISAO' | 'PUBLICADO' | 'ARQUIVADO';
+
+export interface ResumoEditorial {
+  contagens: Partial<Record<ArtigoStatus, number>>;
+  feedback: {
+    artigoId: number;
+    titulo: string;
+    sistemaNome: string;
+    resolveu: number;
+    naoResolveu: number;
+  }[];
+}
 
 export interface AdminArtigoResumo extends ArtigoResumoApi {
   status: ArtigoStatus;
@@ -287,6 +299,7 @@ export const api = {
       body: JSON.stringify({ resolvido, dispositivo }),
     }),
   sessaoAdmin: () => request<AdminSessao>('/api/admin/sessao'),
+  resumoEditorial: () => request<ResumoEditorial>('/api/admin/resumo-editorial'),
   listarArtigosAdmin: (params: Record<string, string | number | undefined> = {}) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {

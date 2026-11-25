@@ -1,6 +1,14 @@
 # Handoff para Codex — Central de Ajuda COPI
 
-Atualizado em: 24/11/2026
+Atualizado em: 25/11/2026
+
+## Melhorias editoriais em 25/11/2026
+
+- O editor avisa sobre mudanças pendentes antes de trocar de artigo, criar um rascunho ou voltar ao portal. Ao fechar ou atualizar a página, o navegador exibe seu aviso padrão. As ações de mídia que recarregam o artigo exigem salvar o conteúdo pendente primeiro.
+- Adicionados barra fixa de pré-visualização e salvamento, estado de gravação, filtro por sistema, páginas de 15 artigos e contador geral de itens em revisão que também aplica esse filtro.
+- O painel administrativo mostra até 30 artigos com feedback, ordenados pelo número de respostas negativas. Os artigos públicos exibem a atualização real e a revisão quando a publicação após revisão consta na auditoria. O botão de copiar link oferece cópia manual em caso de falha.
+- Executados os scripts 22 e 23 no banco configurado, em uma transação. Antes e depois: 29 artigos (26 rascunhos e 3 publicados) e 4 respostas de feedback. Para instalar em outro ambiente, aplicar o script 22 e rodar o validador 23 antes de atualizar a API.
+- Lint, build web, 8 testes de ordenação e build .NET passaram, com avisos NuGet já existentes. A API anônima retornou 401 ao pedir o painel. No navegador foram conferidos paginação, filtro por sistema e revisão, feedback real, proteção do editor, erro de validação preservando o formulário, data e cópia do link. As verificações do editor não gravaram artigos.
 
 ## Recuperação após formatação em 24/11/2026
 

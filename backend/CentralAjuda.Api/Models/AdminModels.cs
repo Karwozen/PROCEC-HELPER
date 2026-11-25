@@ -1,5 +1,11 @@
 namespace CentralAjuda.Api.Models;
 
+public sealed record FeedbackArtigoDto(int ArtigoId, string Titulo, string SistemaNome, long Resolveu, long NaoResolveu);
+
+public sealed record ResumoEditorialDto(
+    IReadOnlyDictionary<string, int> Contagens,
+    IReadOnlyList<FeedbackArtigoDto> Feedback);
+
 public sealed record UsuarioAdminDto(
     int UsuarioAdminId,
     string Nome,

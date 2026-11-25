@@ -101,6 +101,29 @@ public sealed class AdminRepository(SqlConnectionFactory connectionFactory)
         return new PagedResult<AdminArtigoResumoDto>(itens, total, pagina, tamanhoPagina);
     }
 
+    public async Task<ResumoEditorialDto> ObterResumoEditorialAsync(CancellationToken ct)
+    {
+        var contagens = new Dictionary<string, int>();
+        var feedback = new List<FeedbackArtigoDto>();
+        await using var connection = await connectionFactory.AbrirAsync(ct);
+        await using var command = CriarProcedure(connection, "portal.sp_Admin_ResumoEditorial");
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        while (await reader.ReadAsync(ct))
+            contagens.Add(reader.GetString("Status"), reader.GetInt32("Quantidade"));
+
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            feedback.Add(new FeedbackArtigoDto(
+                reader.GetInt32("ArtigoId"), reader.GetString("Titulo"),
+                reader.GetString("SistemaNome"), reader.GetInt64("Resolveu"),
+                reader.GetInt64("NaoResolveu")));
+        }
+
+        return new ResumoEditorialDto(contagens, feedback);
+    }
+
     public async Task<AdminArtigoDetalheDto?> ObterArtigoAsync(int artigoId, CancellationToken ct)
     {
         await using var connection = await connectionFactory.AbrirAsync(ct);

@@ -38,6 +38,14 @@ interface ArticleDetailProps {
   onNavigateHome: () => void;
 }
 
+const articleDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'America/Sao_Paulo' });
+
+function parseArticleDate(value?: string) {
+  if (!value) return null;
+  const date = new Date(/^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(value) ? `${value}Z` : value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function ArticleDetail({
   artigo,
   allArtigos,
@@ -49,7 +57,13 @@ export function ArticleDetail({
   const [currentStep, setCurrentStep] = useState(0);
   const [showAllSteps, setShowAllSteps] = useState(false);
   const [feedback, setFeedback] = useState<'sim' | 'nao' | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'success' | 'error' | null>(null);
+
+  useEffect(() => {
+    if (copyStatus !== 'success') return;
+    const timer = window.setTimeout(() => setCopyStatus(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
 
   // Accordion state for secondary info
   const [openAccordion, setOpenAccordion] = useState<{
@@ -69,6 +83,7 @@ export function ArticleDetail({
     setCurrentStep(0);
     setShowAllSteps(false);
     setFeedback(null);
+    setCopyStatus(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [artigo.id]);
 
@@ -78,6 +93,8 @@ export function ArticleDetail({
   const totalPassos = artigo.passos.length;
   const progressPercent = totalPassos ? Math.round(((currentStep + 1) / totalPassos) * 100) : 0;
   const imagens = artigo.midias?.filter((midia) => midia.tipo === 'IMAGEM' && midia.url) ?? [];
+  const updatedAt = parseArticleDate(artigo.atualizado_em);
+  const reviewedAt = parseArticleDate(artigo.revisado_em);
 
   const enviarFeedback = (resolvido: boolean) => {
     setFeedback(resolvido ? 'sim' : 'nao');
@@ -89,11 +106,9 @@ export function ArticleDetail({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      setCopyStatus('success');
     } catch {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      setCopyStatus('error');
     }
   };
 
@@ -160,7 +175,7 @@ export function ArticleDetail({
         'headline': artigo.titulo,
         'description': artigo.resumo,
         'articleSection': artigo.categoria,
-        'dateModified': '2026-09-01',
+        ...(updatedAt && { dateModified: updatedAt.toISOString() }),
         'author': {
           '@type': 'Organization',
           'name': 'COPI — Prefeitura de Curitiba'
@@ -308,7 +323,7 @@ export function ArticleDetail({
       {/* Inject Structured Data */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
       />
 
       {/* 1. Trilha de Navegação (Breadcrumb) & Botão Voltar */}
@@ -364,7 +379,7 @@ export function ArticleDetail({
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium transition-colors"
               title="Copiar link desta orientação"
             >
-              {copied ? (
+              {copyStatus === 'success' ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
                   <span className="text-emerald-700 font-bold">Copiado!</span>
@@ -392,6 +407,21 @@ export function ArticleDetail({
         <h1 className="text-xl sm:text-2xl font-extrabold text-[#172033] tracking-tight leading-snug">
           {artigo.titulo}
         </h1>
+
+        {(updatedAt || reviewedAt) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+            {updatedAt && <span>Última atualização em <time dateTime={updatedAt.toISOString()}>{articleDate.format(updatedAt)}</time></span>}
+            {reviewedAt && <span className="inline-flex items-center gap-1.5 font-medium"><CheckCircle2 size={16} aria-hidden="true" /> Revisão registrada em <time dateTime={reviewedAt.toISOString()}>{articleDate.format(reviewedAt)}</time></span>}
+          </div>
+        )}
+        <span role="status" className="sr-only">{copyStatus === 'success' ? 'Link copiado.' : ''}</span>
+        {copyStatus === 'error' && (
+          <label className="no-print block text-sm text-rose-800">
+            <span role="alert">Não foi possível copiar automaticamente. Selecione o endereço e copie manualmente.</span>
+            <input aria-label="Link desta orientação" className="mt-2 block w-full rounded-lg border border-slate-300 bg-white p-2 text-slate-800"
+              value={window.location.href} readOnly onFocus={(event) => event.currentTarget.select()} />
+          </label>
+        )}
 
         <p className="text-sm sm:text-base text-slate-700 leading-relaxed font-medium bg-slate-50 p-3.5 rounded-xl border-l-4 border-[#1769AA]">
           {artigo.resumo}

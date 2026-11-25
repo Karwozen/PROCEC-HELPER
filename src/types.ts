@@ -45,6 +45,7 @@ export interface Artigo {
   observacao_editorial: string;
   antes_de_comecar?: string;
   atualizado_em?: string;
+  revisado_em?: string;
   links_oficiais?: ArtigoLink[];
   midias?: ArtigoMidia[];
   blocos_conteudo?: ({ kind: 'steps' } | { kind: 'section'; section: {

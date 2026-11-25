@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { api } from './api';
 import { detalheApiParaArtigo, resumoApiParaArtigo } from './apiAdapters';
@@ -50,6 +50,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [articleLoading, setArticleLoading] = useState(false);
   const [error, setError] = useState('');
+  const confirmAdminHistoryExit = useRef<(() => boolean) | null>(null);
 
   const navigate = useCallback((path: string) => {
     window.history.pushState({}, '', path);
@@ -120,8 +121,16 @@ export default function App() {
 
   useEffect(() => {
     parseRoute();
-    window.addEventListener('popstate', parseRoute);
-    return () => window.removeEventListener('popstate', parseRoute);
+    const handleHistory = () => {
+      if (window.location.pathname.replace(/\/$/, '') !== '/admin' &&
+          confirmAdminHistoryExit.current?.() === false) {
+        window.history.pushState({}, '', '/admin');
+        return;
+      }
+      parseRoute();
+    };
+    window.addEventListener('popstate', handleHistory);
+    return () => window.removeEventListener('popstate', handleHistory);
   }, [parseRoute]);
 
   useEffect(() => {
@@ -148,7 +157,7 @@ export default function App() {
     return acc;
   }, {}), [artigos]);
 
-  if (isAdmin) return <AdminPage onExit={goHome} />;
+  if (isAdmin) return <AdminPage onExit={goHome} confirmHistoryExit={confirmAdminHistoryExit} />;
 
   return (
     <div className={`crystal-public public-portal min-h-screen flex flex-col font-sans ${highContrast ? 'portal-high-contrast bg-slate-900 text-white' : 'bg-[#F8FAFC] text-[#172033]'}`}>

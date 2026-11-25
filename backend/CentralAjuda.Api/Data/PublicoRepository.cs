@@ -194,7 +194,15 @@ public sealed class PublicoRepository(SqlConnectionFactory connectionFactory)
                 reader.GetInt32("Ordem")));
         }
 
-        return new ArtigoDetalheDto(cabecalho, secoes, passos, midias, links);
+        await reader.DisposeAsync();
+        await using var revisao = CriarProcedure(connection, "portal.sp_Publico_ObterRevisaoArtigo");
+        revisao.Parameters.Add("@ArtigoId", SqlDbType.Int).Value = cabecalho.ArtigoId;
+        var resultadoRevisao = await revisao.ExecuteScalarAsync(ct);
+        var revisadoEm = resultadoRevisao is DateTime data
+            ? DateTime.SpecifyKind(data, DateTimeKind.Utc)
+            : (DateTime?)null;
+
+        return new ArtigoDetalheDto(cabecalho, secoes, passos, midias, links, revisadoEm);
     }
 
     public async Task<long> RegistrarFeedbackAsync(

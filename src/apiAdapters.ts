@@ -42,6 +42,7 @@ export function detalheApiParaArtigo(detalhe: ArtigoDetalheApi): Artigo {
   const secao = (tipo: string) => detalhe.secoes.find((item) => item.tipo === tipo)?.conteudo;
   return {
     ...artigo,
+    revisado_em: detalhe.revisadoEm ?? undefined,
     antes_de_comecar: secao('ANTES_DE_COMECAR') ?? '',
     sintomas: linhas(secao('SINTOMAS')),
     possiveis_causas: linhas(secao('CAUSAS')),
