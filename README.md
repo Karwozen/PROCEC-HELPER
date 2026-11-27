@@ -4,6 +4,19 @@ Frontend React/TypeScript da Central de Ajuda dos sistemas digitais da Prefeitur
 de Curitiba. Os artigos, passos, seções, links, mídias, versões e permissões são
 obtidos pela API ASP.NET Core conectada ao banco SQL Server `Suporte`.
 
+## Conheça o projeto
+
+Uma pessoa que precisa de ajuda pode buscar um procedimento e seguir suas etapas no portal. Do outro lado, a equipe editorial revisa o conteúdo, anexa imagens e decide quando uma versão fica disponível ao público.
+
+| Para explorar | Onde começar |
+| --- | --- |
+| Busca e leitura de procedimentos | [Componentes do portal](src/components/) |
+| Edição, publicação e histórico | [Painel administrativo](src/components/AdminPage.tsx) |
+| Controle de acesso por identidade Windows | [Autorização da API](backend/CentralAjuda.Api/Security/) |
+| Estrutura e consultas de dados | [Scripts SQL](database/) |
+
+Para executar o fluxo completo, é preciso uma instância de desenvolvimento do SQL Server, o esquema de suporte e a configuração de servidor `ConnectionStrings:Suporte`. Configure a conexão fora do Git. As variáveis do Vite são distribuídas aos navegadores.
+
 ## Arquitetura
 
 - Frontend: React 19, TypeScript, Vite e Tailwind CSS.
